@@ -10,7 +10,11 @@ Fixes the top Crashlytics issues from 4.0.0:
 - Crash when a level unlock couldn't reach Firestore while offline
 - Rare crash in the sprite animations (cubic easing "no solution")
 
-## Screenshot options (pick one, then upload its `phone-1 … 7` in order)
+## Phone screenshots
+
+**Chosen: B · Evolution Posters**, copied to `phone/phone-1 … 7`. Upload them **in this order**: each sprite crosses the seam into the next card.
+
+### All options
 
 | Folder | Idea |
 |---|---|
@@ -40,5 +44,5 @@ cd promo-video && npx remotion still Store-A-PastelFlow out/Store-A-PastelFlow.p
    Stability update: fixes a crash on some Android 8–11 phones, freezes in Shooter mode on very long runs, and a crash when playing offline. Thanks for the reports!
    ```
 4. Roll out to **20%**, watch Crashlytics for 4.0.1 for a day or two, then go to 100%.
-5. **Grow → Store presence → Main store listing → Phone screenshots**: remove the 8 old phone shots, upload the chosen option's `phone-1 … 7` in order, save. Listing changes go through review separately from the release.
+5. **Grow → Store presence → Main store listing → Phone screenshots**: remove the 8 old phone shots, upload `phone/phone-1 … 7` in order, save. Listing changes go through review separately from the release.
 6. Merge `hotfix/4.0.1` into `master`.
