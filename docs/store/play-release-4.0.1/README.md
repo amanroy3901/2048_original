@@ -10,20 +10,22 @@ Fixes the top Crashlytics issues from 4.0.0:
 - Crash when a level unlock couldn't reach Firestore while offline
 - Rare crash in the sprite animations (cubic easing "no solution")
 
-## Files
+## Screenshot options (pick one, then upload its `phone-1 … 7` in order)
 
-| File | Play Console field |
+| Folder | Idea |
 |---|---|
-| `phone/phone-1 … 7` | Phone screenshots, 7 × 1080 × 1920. Upload **in order**: they form one continuous panorama. |
-| `panorama-full.png` | The uncut 7560 × 1920 source (for social posts / the website) |
-| `preview-play-listing.png` | How the set looks side by side in the listing |
-| Tablet screenshots, icon, feature graphic | Unchanged: keep the 4.0.0 ones (`../play-release-4.0.0/`) |
+| `options/A-pastel-flow/` | One continuous pastel gradient, each card tinted by an element; sprites sit on the seams and peek from behind the phones; Lilita One headlines with a colour pill |
+| `options/B-evolution-posters/` | Bold colour block per evolution stage (2 → 2048) with a giant tone-on-tone numeral; the next stage's sprite steps across each seam; condensed poster caps |
+| `options/v1-neon-path/` | First round (dark sky + glowing path), kept for comparison |
 
-The panorama is generated, not hand-made: `promo-video` → composition `Store-Panorama`
-(`src/StorePanorama.tsx`), raw captures in `promo-video/public/store-shots/`.
+Each folder has the 7 phone screenshots (1080 × 1920), `panorama-full.png` and `preview-play-listing.png`.
+Tablet screenshots, icon and feature graphic: keep the 4.0.0 ones (`../play-release-4.0.0/`).
+
+Generated from `promo-video` (compositions `Store-A-PastelFlow`, `Store-B-EvolutionPosters`, source in
+`src/store/`, raw captures in `public/store-shots/`):
 
 ```bash
-cd promo-video && npx remotion still Store-Panorama out/store-panorama.png --frame=0 && python3 tools/slice_panorama.py
+cd promo-video && npx remotion still Store-A-PastelFlow out/Store-A-PastelFlow.png --frame=0
 ```
 
 ## Release steps
@@ -38,5 +40,5 @@ cd promo-video && npx remotion still Store-Panorama out/store-panorama.png --fra
    Stability update: fixes a crash on some Android 8–11 phones, freezes in Shooter mode on very long runs, and a crash when playing offline. Thanks for the reports!
    ```
 4. Roll out to **20%**, watch Crashlytics for 4.0.1 for a day or two, then go to 100%.
-5. **Grow → Store presence → Main store listing → Phone screenshots**: remove the 8 old phone shots, upload `phone-1 … 7` in order, save. Listing changes go through review separately from the release.
+5. **Grow → Store presence → Main store listing → Phone screenshots**: remove the 8 old phone shots, upload the chosen option's `phone-1 … 7` in order, save. Listing changes go through review separately from the release.
 6. Merge `hotfix/4.0.1` into `master`.
