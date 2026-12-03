@@ -3,7 +3,7 @@ package com.avfusionapps.game_2048.ui.sprites
 import android.graphics.BlurMaskFilter
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -177,11 +177,11 @@ data class SpriteMotion(
 // Timing helpers: CSS easings and keyframes
 // ---------------------------------------------------------------------------------------------
 
-private val CssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
-private val CssEaseIn = CubicBezierEasing(0.42f, 0f, 1f, 1f)
-private val CssEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-private val CssEaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
-private val Burst = CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f)
+private val CssEase = SafeCubicEasing(0.25f, 0.1f, 0.25f, 1f)
+private val CssEaseIn = SafeCubicEasing(0.42f, 0f, 1f, 1f)
+private val CssEaseOut = SafeCubicEasing(0f, 0f, 0.58f, 1f)
+private val CssEaseInOut = SafeCubicEasing(0.42f, 0f, 0.58f, 1f)
+private val Burst = SafeCubicEasing(0.2f, 0.7f, 0.3f, 1f)
 
 /** Position (0–1) in a repeating cycle, like an infinite CSS animation with a delay. */
 private fun cycle(t: Float, period: Float, delay: Float = 0f): Float {

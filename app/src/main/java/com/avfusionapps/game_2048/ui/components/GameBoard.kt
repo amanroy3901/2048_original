@@ -3,7 +3,7 @@ package com.avfusionapps.game_2048.ui.components
 import android.graphics.BlurMaskFilter
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -98,12 +98,12 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Slide timing from the prototype: 130 ms, quick out of the gate and settling softly. */
-private val SlideEasing = CubicBezierEasing(0.3f, 0.75f, 0.35f, 1f)
+private val SlideEasing = SafeCubicEasing(0.3f, 0.75f, 0.35f, 1f)
 /** Shuffle: tiles swing back a touch, then overshoot into their new cells. */
-private val ShuffleEasing = CubicBezierEasing(0.5f, -0.2f, 0.4f, 1.3f)
-private val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-private val EaseIn = CubicBezierEasing(0.42f, 0f, 1f, 1f)
-private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+private val ShuffleEasing = SafeCubicEasing(0.5f, -0.2f, 0.4f, 1.3f)
+private val EaseOut = SafeCubicEasing(0f, 0f, 0.58f, 1f)
+private val EaseIn = SafeCubicEasing(0.42f, 0f, 1f, 1f)
+private val EaseInOut = SafeCubicEasing(0.42f, 0f, 0.58f, 1f)
 private const val SLIDE_MS = 130
 private const val SHUFFLE_MS = 460
 /** New sprites wait for the slide, then a portal opens (the sprite pops out 160 ms later). */
@@ -566,7 +566,7 @@ private fun BoxScope.FreezeBurst() {
             val rot = rnd.nextFloat() * 360f
             val t = (ms - d) / dur
             if (t in 0f..1f) {
-                val e = CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f).transform(t)
+                val e = SafeCubicEasing(0.2f, 0.7f, 0.3f, 1f).transform(t)
                 drawParticle(SpriteParticle.SHARD, Offset(center.x + cos(ang) * dist * e, center.y + sin(ang) * dist * e), sz * (1f - 0.75f * e), rot * e, 1f - e)
             }
         }

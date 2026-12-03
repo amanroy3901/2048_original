@@ -399,7 +399,7 @@ class DropMergeViewModel(application: Application) : AndroidViewModel(applicatio
 
             _gameState.value = _gameState.value.copy(
                 columns = step.columns,
-                score = _gameState.value.score + step.gained,
+                score = (_gameState.value.score.toLong() + step.gained).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 lastStep = step,
                 comboCount = step.chainIndex,
                 bestTileEver = runningBest,
@@ -481,19 +481,27 @@ class DropMergeViewModel(application: Application) : AndroidViewModel(applicatio
         if (amount <= 0) return
         val state = _gameState.value
         var level = state.level
-        var xp = state.xp + amount
+        var xp = state.xp.toLong() + amount
         var powerUps = state.powerUps
         var reward: DropPower? = null
+        val startLevel = level
+        // A huge cascade can grant hundreds of levels at once; logging an analytics event per
+        // level on the main thread caused ANRs, so we log once after the loop.
         while (xp >= DropMergeConfig.xpForLevel(level)) {
             xp -= DropMergeConfig.xpForLevel(level)
             level += 1
             reward = DropPower.entries.random()
             powerUps = powerUps.plus(reward, 1)
-            analytics.logEvent("shooter_level_up", Bundle().apply { putLong("level", level.toLong()) })
+        }
+        if (level > startLevel) {
+            analytics.logEvent("shooter_level_up", Bundle().apply {
+                putLong("level", level.toLong())
+                putLong("levels_gained", (level - startLevel).toLong())
+            })
         }
         _gameState.value = state.copy(
             level = level,
-            xp = xp,
+            xp = xp.toInt(),
             powerUps = powerUps,
             levelUp = reward?.let { DropLevelUp(level, it, ++levelUpKey) } ?: state.levelUp
         )
@@ -501,7 +509,7 @@ class DropMergeViewModel(application: Application) : AndroidViewModel(applicatio
             _events.tryEmit(DropGameEvent.LEVEL_UP)
             notice("Level $level! The chest gave you +1 ${reward.label()}")
         }
-        viewModelScope.launch { repository.saveLevel(level, xp) }
+        viewModelScope.launch { repository.saveLevel(level, xp.toInt()) }
     }
 
     private fun notice(text: String) {

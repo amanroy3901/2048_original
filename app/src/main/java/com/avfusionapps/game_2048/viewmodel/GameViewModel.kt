@@ -4,6 +4,7 @@ import android.app.Application
 import com.avfusionapps.game_2048.model.TileAnimationInfo
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -707,9 +708,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (newlyUnlockedLevel != null) {
                 _newlyUnlockedLevel.value = newlyUnlockedLevel
                 viewModelScope.launch {
-                    // Save level progression to Firebase
-                    levelProgressionRepository.unlockLevel(newlyUnlockedLevel, gameState.playerName)
-                    
+                    // Save level progression to Firebase. Offline/DNS failures must not crash the game.
+                    try {
+                        levelProgressionRepository.unlockLevel(newlyUnlockedLevel, gameState.playerName)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("GameViewModel", "Couldn't sync level unlock to Firestore", e)
+                    }
+
                     // Track level unlock in Firebase Analytics
                     val bundle = android.os.Bundle().apply {
                         putLong("level", newlyUnlockedLevel.toLong())
