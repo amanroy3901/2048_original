@@ -384,7 +384,7 @@ class DropMergeViewModel {
 
             _gameState.value = _gameState.value.copy(
                 columns = step.columns,
-                score = _gameState.value.score + step.gained,
+                score = (_gameState.value.score.toLong() + step.gained).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 lastStep = step,
                 comboCount = step.chainIndex,
                 bestTileEver = runningBest,
@@ -466,7 +466,7 @@ class DropMergeViewModel {
         if (amount <= 0) return
         val state = _gameState.value
         var level = state.level
-        var xp = state.xp + amount
+        var xp = state.xp.toLong() + amount
         var powerUps = state.powerUps
         var reward: DropPower? = null
         while (xp >= DropMergeConfig.xpForLevel(level)) {
@@ -477,7 +477,7 @@ class DropMergeViewModel {
         }
         _gameState.value = state.copy(
             level = level,
-            xp = xp,
+            xp = xp.toInt(),
             powerUps = powerUps,
             levelUp = reward?.let { DropLevelUp(level, it, ++levelUpKey) } ?: state.levelUp
         )
@@ -486,7 +486,7 @@ class DropMergeViewModel {
             Telemetry.event("shooter_level_up", "level" to level)
             notice("Level $level! The chest gave you +1 ${reward.label()}")
         }
-        viewModelScope.launch { repository.saveLevel(level, xp) }
+        viewModelScope.launch { repository.saveLevel(level, xp.toInt()) }
     }
 
     private fun notice(text: String) {

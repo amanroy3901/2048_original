@@ -1,7 +1,7 @@
 package com.avfusionapps.game_2048.shared.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.shared.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -109,13 +109,13 @@ private val BeamGold = Color(0xFFFFC04A)
 private val BeamOrange = Color(0xFFFF9A2E)
 private val BeamBlocked = Color(0xFFFF4D6D)
 
-private val FlightEasing = CubicBezierEasing(0.2f, 0.85f, 0.3f, 1f)
-private val StackEasing = CubicBezierEasing(0.3f, 0.85f, 0.35f, 1.15f)
-private val EatEasing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.4f)
-private val GhostEasing = CubicBezierEasing(0.2f, 0.8f, 0.3f, 1f)
-private val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-private val EaseIn = CubicBezierEasing(0.42f, 0f, 1f, 1f)
-private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+private val FlightEasing = SafeCubicEasing(0.2f, 0.85f, 0.3f, 1f)
+private val StackEasing = SafeCubicEasing(0.3f, 0.85f, 0.35f, 1.15f)
+private val EatEasing = SafeCubicEasing(0.5f, 0f, 0.8f, 0.4f)
+private val GhostEasing = SafeCubicEasing(0.2f, 0.8f, 0.3f, 1f)
+private val EaseOut = SafeCubicEasing(0f, 0f, 0.58f, 1f)
+private val EaseIn = SafeCubicEasing(0.42f, 0f, 1f, 1f)
+private val EaseInOut = SafeCubicEasing(0.42f, 0f, 0.58f, 1f)
 
 private val arrowPath by lazy { PathParser().parsePathString("M12 3.5 L20.5 12.5 H15.2 V20.5 H8.8 V12.5 H3.5 Z").toPath() }
 private val chevronPath by lazy { PathParser().parsePathString("M3 11 L13 3 L23 11").toPath() }

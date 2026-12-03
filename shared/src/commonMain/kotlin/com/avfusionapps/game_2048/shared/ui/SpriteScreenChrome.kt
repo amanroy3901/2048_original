@@ -1,7 +1,7 @@
 package com.avfusionapps.game_2048.shared.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.shared.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -85,7 +85,7 @@ private val Outline = Color(0xFF2A0F4A)
 private val GoldTop = Color(0xFFFFF3A6)
 private val Gold = Color(0xFFFFC93A)
 private val GoldBottom = Color(0xFFE5850F)
-private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+private val EaseInOut = SafeCubicEasing(0.42f, 0f, 0.58f, 1f)
 
 private fun svg(d: String): Path = PathParser().parsePathString(d).toPath()
 private val crownPath by lazy { svg("M3 20 L2 6 L8 11 L14 2 L20 11 L26 6 L25 20 Z") }

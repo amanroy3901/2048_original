@@ -174,6 +174,12 @@ object DropMergeConfig {
     /** First milestone shown as the locked badge target. */
     const val FIRST_UNLOCK_TARGET = 256
 
+    /**
+     * Largest tile value. Tiles are Ints, so doubling past 2^30 wraps to negative/0;
+     * merges are clamped here and milestone/score math saturates instead of overflowing.
+     */
+    const val MAX_TILE = 1 shl 30
+
     /** Reaching this best tile starts purging the lowest tier (512 → purge 2s). */
     const val FIRST_PURGE_TRIGGER = 512
 
