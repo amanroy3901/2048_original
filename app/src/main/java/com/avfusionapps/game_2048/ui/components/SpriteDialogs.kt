@@ -1,7 +1,7 @@
 package com.avfusionapps.game_2048.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -79,7 +79,7 @@ import kotlinx.coroutines.delay
 private val Muted = Color(0xFFC9B8F0)
 private val Line = Color(0x52BE96FF)
 private val Gold = Color(0xFFFFC93A)
-private val Bounce = CubicBezierEasing(0.3f, 1.6f, 0.5f, 1f)
+private val Bounce = SafeCubicEasing(0.3f, 1.6f, 0.5f, 1f)
 
 /** A centred sprite-panel dialog. */
 @Composable

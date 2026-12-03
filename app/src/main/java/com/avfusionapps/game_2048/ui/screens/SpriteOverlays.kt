@@ -2,7 +2,7 @@ package com.avfusionapps.game_2048.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -75,8 +75,8 @@ import kotlinx.coroutines.delay
 private val Muted = Color(0xFFC9B8F0)
 private val Line = Color(0x52BE96FF)
 private val Gold = Color(0xFFFFC93A)
-private val Bounce = CubicBezierEasing(0.3f, 1.6f, 0.5f, 1f)
-private val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+private val Bounce = SafeCubicEasing(0.3f, 1.6f, 0.5f, 1f)
+private val EaseOut = SafeCubicEasing(0f, 0f, 0.58f, 1f)
 
 /** What the app is showing over everything at start-up, so screens hold their own prompts until it is done. */
 internal object StartupFlow {

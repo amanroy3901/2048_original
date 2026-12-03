@@ -490,7 +490,7 @@ private fun dailySprite(d: DailyChallenge): Int = when (d.kind.name) {
 private fun untilMidnight(): String {
     val now = LocalDateTime.now()
     val d = Duration.between(now, now.toLocalDate().plusDays(1).atTime(LocalTime.MIDNIGHT))
-    return "${d.toHours()}h ${d.toMinutesPart()}m"
+    return "${d.toHours()}h ${d.toMinutes() % 60}m"
 }
 
 @Composable

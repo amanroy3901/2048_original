@@ -75,7 +75,8 @@ class DropMergeEngine(
     /** Next milestone shown on the locked badge. */
     fun unlockTarget(bestTileEver: Int): Int {
         var target = DropMergeConfig.FIRST_UNLOCK_TARGET
-        while (target <= bestTileEver) target = target shl 1
+        // Stop at MAX_TILE: doubling past 2^30 overflows to 0 and used to spin forever (ANR).
+        while (target <= bestTileEver && target < DropMergeConfig.MAX_TILE) target = target shl 1
         return target
     }
 
@@ -195,10 +196,11 @@ class DropMergeEngine(
 
                 val (tCol, tRow) = findTile(cols, target.id)!!
                 val neighbors = equalNeighbors(cols, tCol, tRow)
-                val newValue = target.value shl neighbors.size
+                val newValue = (target.value.toLong() shl neighbors.size)
+                    .coerceAtMost(DropMergeConfig.MAX_TILE.toLong()).toInt()
                 chain += 1
                 maxChain = maxOf(maxChain, chain)
-                totalGained += newValue
+                totalGained = satAdd(totalGained, newValue)
 
                 val consumed = neighbors.map { (nCol, nRow) ->
                     ConsumedTile(
@@ -243,8 +245,8 @@ class DropMergeEngine(
             }
             if (purged.isEmpty()) break
 
-            val purgeGained = purged.sumOf { it.tile.value }
-            totalGained += purgeGained
+            val purgeGained = purged.sumOf { it.tile.value.toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            totalGained = satAdd(totalGained, purgeGained)
             steps += DropStep(
                 columns = snapshot(cols),
                 kind = DropStepKind.PURGE,
@@ -306,4 +308,6 @@ class DropMergeEngine(
     private fun snapshot(cols: List<List<DropTile>>): DropColumns = cols.map { it.toList() }
 
     private fun log2(value: Int): Int = 31 - Integer.numberOfLeadingZeros(value)
+
+    private fun satAdd(a: Int, b: Int): Int = (a.toLong() + b).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 }

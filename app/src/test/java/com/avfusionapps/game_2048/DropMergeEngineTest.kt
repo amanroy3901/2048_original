@@ -300,4 +300,41 @@ class DropMergeEngineTest {
         assertEquals(2_000, DropMergeConfig.xpForLevel(2))
         assertEquals(6_800, DropMergeConfig.xpForLevel(10))
     }
+
+    // ── Overflow guards (Crashlytics ANR in playSteps/replaceTile, 4.0.0) ──
+
+    @Test(timeout = 2_000)
+    fun `unlock target stops at the tile cap instead of looping forever`() {
+        val e = engine()
+        val max = DropMergeConfig.MAX_TILE
+        assertEquals(max, e.unlockTarget(max / 2))
+        assertEquals(max, e.unlockTarget(max))
+        assertEquals(max, e.unlockTarget(Int.MAX_VALUE))
+    }
+
+    @Test(timeout = 2_000)
+    fun `merging capped tiles clamps instead of overflowing`() {
+        val e = engine()
+        val max = DropMergeConfig.MAX_TILE
+        val result = e.resolveShot(board(listOf(max)), col = 0, tile = e.freshTile(max), bestTileEver = max)
+
+        assertFalse(result.overflow)
+        val all = values(result.steps.last().columns).flatten()
+        assertTrue("tiles must stay positive and capped: $all", all.all { it in 1..max })
+        assertTrue("score must not wrap negative", result.totalGained >= 0)
+    }
+
+    @Test(timeout = 2_000)
+    fun `quadruple merge near the cap clamps to the cap`() {
+        val e = engine()
+        val half = DropMergeConfig.MAX_TILE / 2
+        // The shot lands under `half` in column 1, with `half` on its left and right: x8 would overflow.
+        val start = board(listOf(half, half), listOf(half), listOf(half, half))
+        val result = e.resolveShot(start, col = 1, tile = e.freshTile(half), bestTileEver = half)
+
+        val all = values(result.steps.last().columns).flatten()
+        assertTrue("tiles must stay positive and capped: $all", all.all { it in 1..DropMergeConfig.MAX_TILE })
+        assertTrue(all.contains(DropMergeConfig.MAX_TILE))
+        assertTrue(result.totalGained >= 0)
+    }
 }

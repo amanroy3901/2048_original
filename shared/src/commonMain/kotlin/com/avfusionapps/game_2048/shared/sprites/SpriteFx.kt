@@ -1,7 +1,7 @@
 package com.avfusionapps.game_2048.shared.sprites
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import com.avfusionapps.game_2048.shared.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -56,7 +56,7 @@ val SpriteNumberFont: FontFamily
     @Composable get() = numberFont()
 
 private val Outline = Color(0xFF2A0F4A)
-private val FxEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+private val FxEaseOut = SafeCubicEasing(0f, 0f, 0.58f, 1f)
 
 /**
  * Text that pops up at [at] and floats away, like the prototype's .ft: it grows from 60 % to 110 % while rising
@@ -176,7 +176,7 @@ fun BoxScope.ConfettiBurst(pieces: Int = 40) {
     LaunchedEffect(Unit) { clock.animateTo(2500f, tween(2500, easing = LinearEasing)) }
     val seed = remember { Random.nextInt() }
     val colors = remember { listOf(Color(0xFFFFC93A), Color(0xFFFF5FA2), Color(0xFF47C6FF), Color(0xFF8CF05A), Color(0xFFB57BFF), Color.White) }
-    val fall = remember { CubicBezierEasing(0.25f, 0.4f, 0.6f, 1f) }
+    val fall = remember { SafeCubicEasing(0.25f, 0.4f, 0.6f, 1f) }
     Canvas(Modifier.matchParentSize()) {
         val ms = clock.value
         if (ms >= 2500f) return@Canvas
@@ -263,7 +263,7 @@ fun BoxScope.ParticleBurst(
         clock.animateTo(durationMs + 400f, tween((durationMs + 400f).toInt(), easing = LinearEasing))
     }
     val seed = remember { Random.nextInt() }
-    val burst = remember { CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f) }
+    val burst = remember { SafeCubicEasing(0.2f, 0.7f, 0.3f, 1f) }
     Canvas(Modifier.fillMaxSize()) {
         val ms = clock.value
         if (ms <= 0f || ms >= durationMs + 400f) return@Canvas
