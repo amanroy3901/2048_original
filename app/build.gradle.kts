@@ -17,8 +17,8 @@ android {
         applicationId = "com.avfusionapps.game_2048"
         minSdk = 27
         targetSdk = 36
-        versionCode = 11
-        versionName = "4.0.1"
+        versionCode = 12
+        versionName = "4.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The app is English-only: drop the translations bundled by libraries.
