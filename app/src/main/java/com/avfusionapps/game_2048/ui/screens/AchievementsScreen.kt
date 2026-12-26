@@ -69,7 +69,7 @@ fun AchievementsScreen(navController: NavController) {
         SpriteNightBackground(Modifier.fillMaxSize(), scene = false)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val cols = when {
-                maxWidth >= 900.dp -> 5
+                maxWidth >= 1000.dp -> 5
                 maxWidth >= 600.dp -> 4
                 else -> 3
             }

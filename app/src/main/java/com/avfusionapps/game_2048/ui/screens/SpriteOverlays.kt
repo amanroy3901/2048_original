@@ -1,5 +1,6 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.components.DialogCover
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
@@ -225,7 +226,10 @@ internal fun GoldTitle(text: String, size: Float, modifier: Modifier = Modifier)
 @Composable
 internal fun ElementalWelcome(updating: Boolean, onDone: () -> Unit) {
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        com.avfusionapps.game_2048.ui.sprites.SpriteCover {
+        // This card is long: in landscape it keeps its own size, so its button stays in reach.
+        val landscape = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+        val cover: @Composable (@Composable () -> Unit) -> Unit = { c -> if (landscape) com.avfusionapps.game_2048.ui.sprites.SpriteCover(c) else DialogCover(c) }
+        cover {
         Column(
             Modifier
                 .padding(20.dp)

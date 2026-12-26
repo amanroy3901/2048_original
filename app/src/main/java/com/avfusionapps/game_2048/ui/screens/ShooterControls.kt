@@ -1,5 +1,6 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.components.LocalTablet
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -214,7 +215,7 @@ internal fun ShooterLevelBar(
             )
             Text(
                 "${formatXp(xp)} / ${formatXp(xpNeeded)}",
-                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                color = Color.White, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1
             )
         }
     }
@@ -354,7 +355,7 @@ internal fun ShooterPowerBar(
         if (!vertical) {
             val slotW = (maxWidth - gap * 4) / 5
             val slotH = maxHeight.coerceAtLeast(64.dp)
-            val sq = minOf(slotW * 0.86f, slotH * 0.68f, 60.dp)
+            val sq = minOf(slotW * 0.86f, slotH * 0.68f, if (LocalTablet.current.isTablet) 74.dp else 60.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                 val slot = Modifier.width(slotW).height(slotH)
                 PowerSlot(PowerStyle.UNDO, state.powerUps.undo, state.enabled && state.canUndo, false, sq, slot.tutorialAnchor(TutorialAnchor.UNDO), onUndo) { drawUndoIcon() }
@@ -365,7 +366,7 @@ internal fun ShooterPowerBar(
             }
         } else {
             val slotW = (maxWidth - gap) / 2
-            val sq = minOf(slotW * 0.8f, 56.dp)
+            val sq = minOf(slotW * 0.8f, if (LocalTablet.current.isTablet) 84.dp else 56.dp)
             val slotH = sq + 26.dp
             Column(verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) {
                 NextSlot(state, sq, Modifier.fillMaxWidth().height(slotH).tutorialAnchor(TutorialAnchor.SKIP), onNext, nextTile)

@@ -1,5 +1,6 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.components.LocalTablet
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -142,8 +143,9 @@ internal fun SpriteHomeScreen(
         SpriteNightBackground(Modifier.fillMaxSize(), scene = true, hillsTop = hills, moon = !sideBySide)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         // Tablets: draw the whole menu larger so tiles and text keep their phone proportions.
-        val grow = if (maxWidth > maxHeight) minOf(maxWidth / 900.dp, maxHeight / 520.dp) else maxWidth / 440.dp
-        val zoom = grow.coerceIn(1f, 1.4f)
+        val grow = if (maxWidth > maxHeight) minOf(maxWidth / 900.dp, maxHeight / 520.dp) else minOf(maxWidth / 440.dp, maxHeight / 760.dp)
+        // Phones never grow past what they always did; tablets fill the screen.
+        val zoom = grow.coerceIn(1f, if (LocalTablet.current.isTablet) 1.75f else 1.4f)
         CompositionLocalProvider(LocalDensity provides Density(density.density * zoom, density.fontScale)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val side = maxWidth > maxHeight && maxWidth >= 560.dp

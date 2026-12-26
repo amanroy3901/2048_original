@@ -1,5 +1,9 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.PathOperation
+import com.avfusionapps.game_2048.ui.components.LocalTablet
+import com.avfusionapps.game_2048.ui.components.Zoomed
 import androidx.compose.animation.core.Animatable
 import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.LinearEasing
@@ -174,8 +178,10 @@ internal fun SpriteNightBackground(modifier: Modifier = Modifier, scene: Boolean
                 drawPath(hillFront, Color(0xFF1A0D42))
             }
             if (moon) {
-                drawCircle(Color(0xFFFFF2C6).copy(alpha = 0.85f), radius = 18f * sx, center = Offset(330f * sx, 28f * sy))
-                drawCircle(Color(0xFF2B1870), radius = 16f * sx, center = Offset(338f * sx, 22f * sy))
+                // A real crescent: painting a sky-coloured disc over the moon showed against the hills and stars.
+                val disc = Path().apply { addOval(Rect(Offset(330f * sx, 28f * sy), 18f * sx)) }
+                val bite = Path().apply { addOval(Rect(Offset(338f * sx, 22f * sy), 16f * sx)) }
+                drawPath(Path.combine(PathOperation.Difference, disc, bite), Color(0xFFFFF2C6).copy(alpha = 0.85f))
             }
         }
     }
@@ -325,6 +331,7 @@ internal fun SpriteHero(
     val scale = (height.value / 224f).coerceIn(0.75f, maxScale)
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(height)) {
         val w = maxWidth
+        val wide = showScores && LocalTablet.current.isTablet && w >= 640.dp
         // title (Blaze stands below it; on tall banners there is room to spare)
         Column(Modifier.align(Alignment.TopCenter).offset(y = if (height > 240.dp) (-6).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
@@ -356,13 +363,17 @@ internal fun SpriteHero(
         )
         // side sprites
         sides.forEachIndexed { k, s ->
-            val x = if (s.left) w * s.x else w - w * s.x - s.size * scale
+            val size = s.size * scale * if (wide) 1.35f else 1f
+            // Wide banners: the friends gather around Blaze instead of standing out at the edges.
+            val at = if (wide) 0.19f + s.x * 0.9f else s.x
+            val bottom = if (wide) s.bottom - 32.dp else s.bottom // clear of the title
+            val x = if (s.left) w * at else w - w * at - size
             Box(
                 Modifier
-                    .offset(x = x, y = height - s.bottom * scale - s.size * scale)
+                    .offset(x = x, y = height - bottom * scale - size)
                     // read the clock in the layer, so the bob moves the layer without recomposing the banner
                     .graphicsLayer { translationY = -7f * pingPong(cycle(clock.value, 3.2f, s.delay)) * density }
-                    .size(s.size * scale)
+                    .size(size)
             ) {
                 SpriteTile(
                     value = s.value, modifier = Modifier.fillMaxSize(), showCard = false, showNumber = false, showEffects = false,
@@ -386,8 +397,8 @@ internal fun SpriteHero(
         }
         // score panels
         if (showScores) {
-            ScoreBox("Score", score, Modifier.align(Alignment.BottomStart))
-            ScoreBox("Best", best, Modifier.align(Alignment.BottomEnd))
+            Box(Modifier.align(Alignment.BottomStart)) { Zoomed(if (wide) 1.35f else 1f) { ScoreBox("Score", score, Modifier) } }
+            Box(Modifier.align(Alignment.BottomEnd)) { Zoomed(if (wide) 1.35f else 1f) { ScoreBox("Best", best, Modifier) } }
         }
     }
 }
@@ -497,61 +508,85 @@ internal class SpritePowerButton(
 /** v3 power-ups: big glossy squares with a glow, a light rim, and their charges (or price) on a badge. */
 @Composable
 internal fun SpritePowerRow(buttons: List<SpritePowerButton>, cost: Int, modifier: Modifier = Modifier) {
-    val clock = com.avfusionapps.game_2048.ui.sprites.spriteTime()
     Row(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-        buttons.forEach { b ->
-            val interaction = remember { MutableInteractionSource() }
-            val pressed by interaction.collectIsPressedAsState()
-            val buy = b.charges <= 0
-            Box(
-                modifier = Modifier
-                    .size(62.dp)
-                    .testTag("PowerUp_${b.label}")
-                    .semantics { contentDescription = if (buy) "${b.label}, buy one for $cost coins" else "${b.label}, ${b.charges} left" }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scale(if (pressed) 0.9f else 1f)
-                        .drawBehind {
-                            val k = if (b.active) pingPong(cycle(clock.value, 1f)) else 0f
-                            val blur = (14f + 12f * k).dp.toPx()
-                            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                color = b.glow.toArgb()
-                                maskFilter = android.graphics.BlurMaskFilter(blur * 0.5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                            }
-                            drawContext.canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, 18.dp.toPx(), 18.dp.toPx(), paint)
-                            if (k > 0f) drawRoundRect(Color.White.copy(alpha = 0.4f * k), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()), size = Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(4.dp.toPx() * k))
-                        }
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Brush.linearGradient(listOf(b.top, b.bottom), start = Offset(0f, 0f), end = Offset(120f, 190f)))
-                        .drawBehind {
-                            drawRect(Color.White.copy(alpha = 0.35f), size = Size(size.width, 3.dp.toPx()))
-                            drawRect(Color.Black.copy(alpha = 0.25f), topLeft = Offset(0f, size.height - 5.dp.toPx()), size = Size(size.width, 5.dp.toPx()))
-                        }
-                        .border(2.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                        .clickable(interactionSource = interaction, indication = null, onClick = b.onClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.size(34.dp)) {
-                        translate(0f, 2.dp.toPx()) { b.icon(this) }
+        buttons.forEach { PowerButton(it, cost, 62.dp) }
+    }
+}
+
+/** Tablets: the power-ups stand in a tray beside the board, larger and with their names. */
+@Composable
+internal fun SpritePowerRail(buttons: List<SpritePowerButton>, cost: Int, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(28.dp)).background(Color(0x990A041E)).border(1.dp, Line, RoundedCornerShape(28.dp))) {
+        // Short windows (foldables): larger buttons without their names, rather than tiny ones with them.
+        val named = maxHeight >= 520.dp
+        val side = minOf(maxWidth - 30.dp, if (named) (maxHeight - 60.dp) / buttons.size - 30.dp else (maxHeight - 20.dp) / buttons.size - 16.dp, 84.dp)
+        Column(Modifier.fillMaxSize().padding(vertical = 10.dp), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
+            buttons.forEach { b ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PowerButton(b, cost, side)
+                    if (named) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(b.label, color = Color.White, fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 6.dp, y = 6.dp)
-                        .widthIn(min = 26.dp)
-                        .height(26.dp)
-                        .clip(CircleShape)
-                        .background(if (buy) Gold else Color.White)
-                        .border(2.dp, Outline, CircleShape)
-                        .padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (buy) "$cost" else "${b.charges}", color = Outline, fontFamily = SpriteNumberFont, fontWeight = FontWeight.ExtraBold, fontSize = if (buy) 12.sp else 15.sp, lineHeight = 16.sp)
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun PowerButton(b: SpritePowerButton, cost: Int, side: Dp) {
+    val clock = com.avfusionapps.game_2048.ui.sprites.spriteTime()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val buy = b.charges <= 0
+    Box(
+        modifier = Modifier
+            .size(side)
+            .testTag("PowerUp_${b.label}")
+            .semantics { contentDescription = if (buy) "${b.label}, buy one for $cost coins" else "${b.label}, ${b.charges} left" }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(if (pressed) 0.9f else 1f)
+                .drawBehind {
+                    val k = if (b.active) pingPong(cycle(clock.value, 1f)) else 0f
+                    val blur = (14f + 12f * k).dp.toPx()
+                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = b.glow.toArgb()
+                        maskFilter = android.graphics.BlurMaskFilter(blur * 0.5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                    }
+                    drawContext.canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, 18.dp.toPx(), 18.dp.toPx(), paint)
+                    if (k > 0f) drawRoundRect(Color.White.copy(alpha = 0.4f * k), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()), size = Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(4.dp.toPx() * k))
+                }
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(b.top, b.bottom), start = Offset(0f, 0f), end = Offset(120f, 190f)))
+                .drawBehind {
+                    drawRect(Color.White.copy(alpha = 0.35f), size = Size(size.width, 3.dp.toPx()))
+                    drawRect(Color.Black.copy(alpha = 0.25f), topLeft = Offset(0f, size.height - 5.dp.toPx()), size = Size(size.width, 5.dp.toPx()))
+                }
+                .border(2.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .clickable(interactionSource = interaction, indication = null, onClick = b.onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.size(side * 0.55f)) {
+                translate(0f, 2.dp.toPx()) { b.icon(this) }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 6.dp, y = 6.dp)
+                .widthIn(min = 26.dp)
+                .height(26.dp)
+                .clip(CircleShape)
+                .background(if (buy) Gold else Color.White)
+                .border(2.dp, Outline, CircleShape)
+                .padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (buy) "$cost" else "${b.charges}", color = Outline, fontFamily = SpriteNumberFont, fontWeight = FontWeight.ExtraBold, fontSize = if (buy) 12.sp else 15.sp, lineHeight = 16.sp)
         }
     }
 }
