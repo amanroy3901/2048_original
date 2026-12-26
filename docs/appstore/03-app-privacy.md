@@ -12,8 +12,10 @@ This label is built from the code, not guessed:
 |---|---|---|
 | **Crash reports** (Crashlytics) | **On** | Profile → Privacy → "Share crash reports" |
 | **Gameplay stats** (Analytics) | **Off** until the player taps **Allow** on the one-time card after their first game | The card's "Not now" button, or Profile → Privacy → "Share gameplay stats" |
+| Play reminders | **Off** | Profile → Preferences → "Play reminders". Local notifications, scheduled on the device: nothing is sent, so they add nothing to the label |
+| Player name | "Player" | Typed in Profile, kept on the device only |
 | Ads, ad ID (IDFA), IDFV | Never: AdSupport isn't linked, IDFV collection is off in Info.plist, and ad consent is always denied | — |
-| Account, name, email, contacts, photos, precise location | Never; there's no sign-in | — |
+| Account, email, contacts, photos, precise location | Never; there's no sign-in | — |
 
 Info.plist starts **both** collectors switched off (`FIREBASE_ANALYTICS_COLLECTION_ENABLED` and `FirebaseCrashlyticsCollectionEnabled` set to false). The app turns each one on at launch only if the player's saved choice allows it.
 

@@ -86,7 +86,7 @@ Source: [Age ratings values and definitions](https://developer.apple.com/help/ap
   - date
 
   The draft covers all of these.
-- **Don't reuse the Android policy URL.** That page describes Google Sign-In and cloud saves, which the iOS app doesn't have. It also doesn't mention Firebase Analytics or Crashlytics, which the Android app uses too, so it needs updating as well (see the README).
+- **Don't reuse the Android policy URL.** That page is live, but it describes Google sign-in, cloud saves and the Android advertising ID, which the iOS app doesn't have. It would contradict the App Privacy answers in 03.
 
 ## 2.6 Account deletion (Guideline 5.1.1(v))
 

@@ -23,7 +23,7 @@ So for this version:
 - no Paid Apps Agreement
 - no StoreKit configuration, restore button or paywall links (Guideline 3.1.2)
 
-**Check:** search the code for `StoreKit` and `SKProduct`. The search should find nothing in `iosApp/` or `shared/`.
+**Check:** search the code for `SKProduct` and `SKPayment`. The search should find nothing in `iosApp/` or `shared/`. (`StoreKit` appears once, in `Platform.ios.kt`, only for Apple's rating prompt.)
 
 **If you add coin packs or "remove ads" later:**
 1. Sign the Paid Apps Agreement, then add banking and tax (section 1).
