@@ -29,4 +29,20 @@ actual object SoundPlayer {
 
 actual fun nowMillis(): Long = System.currentTimeMillis()
 actual fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+actual fun millisToMidnight(): Long {
+    val next = java.util.Calendar.getInstance().apply {
+        add(java.util.Calendar.DAY_OF_YEAR, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }
+    return next.timeInMillis - System.currentTimeMillis()
+}
 actual fun hapticTap() {}
+actual fun openUrl(url: String) {}
+actual fun requestReview() {}
+actual fun appVersion(): String = ""
+actual object Reminders {
+    actual fun requestPermission(onResult: (granted: Boolean) -> Unit) = onResult(false)
+    actual fun schedule(items: List<Reminder>) {}
+    actual fun cancelAll() {}
+}

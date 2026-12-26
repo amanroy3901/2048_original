@@ -96,7 +96,7 @@ internal fun SpriteGoldButton(text: String, onClick: () -> Unit, modifier: Modif
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Color(0xFF3A1400), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text, color = Color(0xFF3A1400), fontFamily = displayFont(), fontSize = 18.sp, maxLines = 1)
     }
 }
 
@@ -112,7 +112,7 @@ internal fun SpriteGhostButton(text: String, onClick: () -> Unit, modifier: Modi
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = Color.White, fontFamily = displayFont(), fontSize = 16.sp, maxLines = 1)
     }
 }
 

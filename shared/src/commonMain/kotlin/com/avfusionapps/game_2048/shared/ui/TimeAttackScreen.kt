@@ -4,21 +4,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.Dp
+import com.avfusionapps.game_2048.shared.platform.AppLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import com.avfusionapps.game_2048.shared.game.Direction
 import com.avfusionapps.game_2048.shared.game.SoundManager
 import com.avfusionapps.game_2048.shared.game.SpriteSfx
 import com.avfusionapps.game_2048.shared.game.TimeAttackState
@@ -119,7 +118,7 @@ internal fun SpriteTimeAttackHeader(
                     Text(
                         "$minutes:${pad2(seconds)}.$tenths",
                         color = color, fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = 34.sp, lineHeight = 36.sp,
-                        modifier = Modifier.graphicsLayer { if (urgent) { val s = 1f + 0.06f * sin(beat * kotlin.math.PI.toFloat()); scaleX = s; scaleY = s } }
+                        modifier = Modifier.offset(y = 3.dp).graphicsLayer { if (urgent) { val s = 1f + 0.06f * sin(beat * kotlin.math.PI.toFloat()); scaleX = s; scaleY = s } }
                     )
                     Text(if (isPaused) "PAUSED" else "TIME LEFT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 }
@@ -229,6 +228,13 @@ fun FloatingBonusText(text: String, onAnimationFinished: () -> Unit) {
 @Composable
 fun TimeAttackScreen(vm: TimeAttackViewModel) {
     val viewModel = vm
+    // A new game each visit. Done while composing, so the last game's "Time's up" never shows for a frame.
+    remember { viewModel.enter(); true }
+    // Leaving the screen ends the run; leaving the app stops the clock.
+    DisposableEffect(viewModel) {
+        val remove = AppLifecycle.onLeave { if (!viewModel.gameState.value.isGameOver) viewModel.setPaused(true) }
+        onDispose { remove(); viewModel.leave() }
+    }
     val gameState by viewModel.gameState.collectAsState()
     val highScore by viewModel.highScore.collectAsState()
     val hasSeenTimeAttackTutorial by viewModel.hasSeenTimeAttackTutorial.collectAsState()
@@ -244,9 +250,9 @@ fun TimeAttackScreen(vm: TimeAttackViewModel) {
             when (soundId) {
                 SoundManager.SOUND_MOVE -> { SpriteSfx.play(SpriteSfx.Sound.SLIDE); SpriteSfx.play(SpriteSfx.Sound.POP, delayMs = 335) }
                 SoundManager.SOUND_MERGE -> {
-                    val top = s.tileAnimationInfo.filterValues { it.isMerged }.keys.maxOfOrNull { (r, c) -> s.grid.getOrNull(r)?.getOrNull(c) ?: 0 } ?: 4
+                    val made = mergedValues(s.grid, s.tileAnimationInfo)
                     SpriteSfx.play(SpriteSfx.Sound.SLIDE)
-                    SpriteSfx.merge(top, delayMs = 130)
+                    SpriteSfx.merges(made, delayMs = 130)
                     SpriteSfx.play(SpriteSfx.Sound.POP, delayMs = 335)
                 }
                 SoundManager.SOUND_LEVEL_UP -> SpriteSfx.play(SpriteSfx.Sound.FANFARE, delayMs = 130)
@@ -264,68 +270,97 @@ fun TimeAttackScreen(vm: TimeAttackViewModel) {
         viewModel.mergeEvent.collect { if (vibrationEnabled) hapticTap() }
     }
 
-    Column(
-        modifier = Modifier
+    Box(
+        Modifier
             .fillMaxSize()
             .testTag("TimeAttackScreen_Root")
             .background(NightBrush)
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .pointerInput(Unit) {
-                var totalX = 0f
-                var totalY = 0f
-                detectDragGestures(
-                    onDragEnd = {
-                        if (!viewModel.gameState.value.isGameOver) {
-                            val minSwipeDistance = 50
-                            when {
-                                abs(totalX) > abs(totalY) && abs(totalX) > minSwipeDistance ->
-                                    viewModel.onSwipe(if (totalX > 0) Direction.RIGHT else Direction.LEFT)
-                                abs(totalY) > abs(totalX) && abs(totalY) > minSwipeDistance ->
-                                    viewModel.onSwipe(if (totalY > 0) Direction.DOWN else Direction.UP)
-                            }
-                        }
-                        totalX = 0f; totalY = 0f
-                    }
-                ) { change, dragAmount ->
-                    change.consume()
-                    totalX += dragAmount.x
-                    totalY += dragAmount.y
-                }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top
+            .boardSwipe { viewModel.onSwipe(it) }
     ) {
-        Column(
-            modifier = Modifier.widthIn(max = 600.dp).fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            SpriteTimeAttackHeader(
-                timeRemainingMillis = gameState.timeRemainingMillis,
-                isPaused = gameState.isPaused,
-                onPauseToggle = { viewModel.togglePause() },
-                onHelp = { forceShowTutorial = true; viewModel.setPaused(true) },
-                onBack = { Nav.back() },
-                bonuses = floatingBonuses,
-                onBonusDone = { id -> floatingBonuses = floatingBonuses.filter { it.id != id } }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            SpriteScoreRow(score = gameState.score, best = highScore)
-            Spacer(modifier = Modifier.height(14.dp))
-            GameBoard(
-                grid = gameState.grid,
-                tileAnimationInfo = gameState.tileAnimationInfo,
-                moveCount = gameState.moveCount,
-                onAnimationsComplete = { viewModel.clearAnimationInfo() },
-                isGameOver = gameState.isGameOver
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            SpriteTimeAttackActions(
-                onUndo = { viewModel.undoMove() },
-                onNewGame = { viewModel.startNewGame() },
-                onHint = { viewModel.showHint() }
-            )
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            val tablet = LocalTablet.current.isTablet
+            val landscape = maxWidth > maxHeight
+            // Portrait tablets have the room for a larger clock and larger buttons.
+            val big = if (tablet && !landscape && maxHeight >= 900.dp) 1.25f else 1f
+            val header: @Composable () -> Unit = {
+                Zoomed(big) {
+                SpriteTimeAttackHeader(
+                    timeRemainingMillis = gameState.timeRemainingMillis,
+                    isPaused = gameState.isPaused,
+                    onPauseToggle = { viewModel.togglePause() },
+                    onHelp = { forceShowTutorial = true; viewModel.setPaused(true) },
+                    // Mid-game, Back pauses first (the pause card has Home), so a stray tap can't end the run.
+                    onBack = { if (gameState.moveCount > 0 && !gameState.isGameOver) viewModel.setPaused(true) else Nav.back() },
+                    bonuses = floatingBonuses,
+                    onBonusDone = { id -> floatingBonuses = floatingBonuses.filter { it.id != id } }
+                )
+                }
+            }
+            val board: @Composable (Dp) -> Unit = { side ->
+                Box(Modifier.size(side)) {
+                    GameBoard(
+                        grid = gameState.grid,
+                        tileAnimationInfo = gameState.tileAnimationInfo,
+                        moveCount = gameState.moveCount,
+                        onAnimationsComplete = { viewModel.clearAnimationInfo() },
+                        isGameOver = gameState.isGameOver
+                    )
+                }
+            }
+            val actions: @Composable () -> Unit = {
+                Zoomed(big) {
+                    SpriteTimeAttackActions(
+                        onUndo = { viewModel.undoMove() },
+                        onNewGame = { viewModel.startNewGame() },
+                        onHint = { viewModel.showHint() }
+                    )
+                }
+            }
+            val mw = maxWidth
+            val mh = maxHeight
+            if (landscape) {
+                // Landscape: clock, scores and actions on the left, the board as tall as the screen on the right.
+                val side = if (tablet) minOf(mh, mw * 0.64f) else minOf(mh, mw - 400.dp)
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.width(minOf(460.dp, mw - side - 28.dp)).height(side), horizontalAlignment = Alignment.CenterHorizontally) {
+                        header()
+                        Spacer(Modifier.height(16.dp))
+                        Zoomed(big) { SpriteScoreRow(score = gameState.score, best = highScore) }
+                        if (tablet) {
+                            // Frosty keeps an eye on the clock from the side panel.
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                PedestalSprite(
+                                    16, 210.dp,
+                                    when {
+                                        gameState.isGameOver -> SpriteEmotion.SAD
+                                        gameState.isPaused -> SpriteEmotion.SLEEPY
+                                        gameState.timeRemainingMillis < 10_000L -> SpriteEmotion.WORRIED
+                                        else -> SpriteEmotion.EXCITED
+                                    }
+                                )
+                            }
+                        } else Spacer(Modifier.weight(1f))
+                        actions()
+                    }
+                    board(side)
+                }
+            } else {
+                val w = if (tablet) mw else minOf(mw, 640.dp)
+                // header, scores, actions and gaps take about 280 dp; the board gets the rest
+                val side = minOf(w, mh - if (big > 1f) 375.dp else if (tablet) 300.dp else 280.dp)
+                Column(Modifier.align(Alignment.TopCenter).width(if (tablet) side else w).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    header()
+                    Spacer(Modifier.height(8.dp))
+                    Zoomed(big) { SpriteScoreRow(score = gameState.score, best = highScore) }
+                    Spacer(Modifier.weight(0.4f))
+                    board(side)
+                    Spacer(Modifier.weight(0.6f))
+                    actions()
+                }
+            }
         }
+        MessagePill(viewModel.toastMessages, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
     }
 
     val isTutorialShowing = (hasSeenTimeAttackTutorial == false || forceShowTutorial)

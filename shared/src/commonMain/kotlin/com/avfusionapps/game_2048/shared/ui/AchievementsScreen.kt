@@ -19,7 +19,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -62,17 +67,19 @@ fun AchievementsScreen() {
     val stats by Progress.stats.collectAsState()
     val unlocked by Progress.unlocked.collectAsState()
     val list = remember(unlocked) { Achievements.all.sortedBy { if (it.id in unlocked) 0 else 1 } }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().edgeSwipeBack { Nav.back() }) {
         SpriteNightBackground(Modifier.fillMaxSize(), scene = false)
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        // The list runs on under the home indicator; its last row stops above it.
+        val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             val cols = when {
-                maxWidth >= 900.dp -> 5
+                maxWidth >= 1000.dp -> 5
                 maxWidth >= 600.dp -> 4
                 else -> 3
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(cols),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp + bottom),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
@@ -123,7 +130,7 @@ private fun StatsStrip(s: PlayerStats) {
                 row.forEach { (label, v) ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(spriteFmt(v), color = Color.White, fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 22.sp)
-                        Text(label, color = Muted, fontSize = 12.sp)
+                        Text(label, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
                 }
             }

@@ -3,7 +3,6 @@ package com.avfusionapps.game_2048.shared.ui
 import com.avfusionapps.game_2048.shared.platform.hapticTap
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
@@ -31,14 +30,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.avfusionapps.game_2048.shared.sprites.ElementalSprites
 import com.avfusionapps.game_2048.shared.sprites.SpriteEmotion
-import com.avfusionapps.game_2048.shared.game.Direction
+import com.avfusionapps.game_2048.shared.sprites.SpriteTile
 import com.avfusionapps.game_2048.shared.game.GameState
 import com.avfusionapps.game_2048.shared.game.GameViewModel
 import com.avfusionapps.game_2048.shared.game.SpriteSfx
@@ -47,7 +45,6 @@ import com.avfusionapps.game_2048.shared.game.PowerUps
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.random.Random
 
 /** What Blaze is saying right now, and how he looks saying it. */
@@ -144,6 +141,10 @@ internal fun SpriteClassicLayout(
         else if (!frozen && wasFrozen) say("The freeze wore off. New sprites are back.", SpriteEmotion.SURPRISED, 1500)
         wasFrozen = frozen
     }
+    // Hints, purchases and "you need coins" come from Blaze too.
+    LaunchedEffect(viewModel) {
+        viewModel.toastMessages.collect { say(it, if (it.startsWith("Try")) SpriteEmotion.THINKING else SpriteEmotion.IDLE, 3000) }
+    }
     LaunchedEffect(gameState.rewindKey) { if (gameState.rewindKey > 0) say("Rewound one move.", SpriteEmotion.SURPRISED, 1400) }
     LaunchedEffect(gameState.moveCount) {
         if (gameState.tileAnimationInfo.values.any { it.shuffled }) say("Shuffle! Everyone swapped places.", SpriteEmotion.DIZZY, 1500)
@@ -160,7 +161,7 @@ internal fun SpriteClassicLayout(
         idle == 1 -> Line("Blaze: Hmm… try keeping your biggest sprite in a corner.", SpriteEmotion.THINKING, -3)
         else -> Line(INTRO, SpriteEmotion.IDLE, -4)
     }
-    val line = said?.takeIf { !gameState.isGameOver } ?: base
+    val line = said?.takeIf { !gameState.isGameOver || gameState.hammerArmed } ?: base
 
     // ── Level bar: the board's total working toward the next level's tile ──
     val level = gameState.currentLevel
@@ -169,34 +170,19 @@ internal fun SpriteClassicLayout(
 
     val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     Box(Modifier.fillMaxSize().testTag("GameScreen_Root")) {
-        SpriteNightBackground(Modifier.fillMaxSize(), scene = true, hillsTop = safeTop + 8.dp + 106.dp)
+        SpriteNightBackground(Modifier.fillMaxSize(), scene = true, hillsTop = safeTop + 8.dp + 106.dp, moon = false)
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .pointerInput(gameState.isGameOver) {
-                    var totalX = 0f
-                    var totalY = 0f
-                    detectDragGestures(
-                        onDragEnd = {
-                            if (!gameState.isGameOver) {
-                                val min = 50
-                                when {
-                                    abs(totalX) > abs(totalY) && abs(totalX) > min -> viewModel.move(if (totalX > 0) Direction.RIGHT else Direction.LEFT)
-                                    abs(totalY) > abs(totalX) && abs(totalY) > min -> viewModel.move(if (totalY > 0) Direction.DOWN else Direction.UP)
-                                }
-                            }
-                            totalX = 0f; totalY = 0f
-                        }
-                    ) { change, drag ->
-                        change.consume()
-                        totalX += drag.x
-                        totalY += drag.y
-                    }
-                }
+                .boardSwipe { if (!viewModel.gameState.isGameOver) viewModel.move(it) }
         ) {
-            val gap = 10.dp
+            // Short phones (iPhone SE): the banner folds into the score row, so the board keeps its size.
+            val short = maxWidth < maxHeight && maxHeight < 700.dp
+            val gap = if (short) 6.dp else 10.dp
+            val tablet = LocalTablet.current.isTablet
+            val scoreRow = short || (tablet && maxWidth < maxHeight && maxHeight < 900.dp)
             val header: @Composable () -> Unit = {
                 SpriteClassicHeader(
                     level = level,
@@ -207,14 +193,19 @@ internal fun SpriteClassicLayout(
                 )
             }
             val hero: @Composable (Dp) -> Unit = { height ->
-                SpriteHero(
+                if (scoreRow) Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    ScoreBox("Score", gameState.score, Modifier)
+                    SpriteTile(64, Modifier.size(height), showCard = false, showNumber = false, showEffects = false, emotion = line.emotion)
+                    ScoreBox("Best", maxOf(best, gameState.score), Modifier)
+                } else SpriteHero(
                     score = gameState.score,
                     best = maxOf(best, gameState.score),
                     heroEmotion = line.emotion,
                     hopKey = hopKey,
                     reactValue = reactValue,
                     reactKey = reactKey,
-                    height = height
+                    height = height,
+                    maxScale = if (tablet) 1.6f else 1.15f
                 )
             }
             val narrator: @Composable () -> Unit = {
@@ -226,19 +217,15 @@ internal fun SpriteClassicLayout(
                     rockTtl = gameState.rockTtl
                 )
             }
-            val powers: @Composable () -> Unit = {
-                val p = gameState.powerUps
-                SpritePowerRow(
-                    cost = PowerUps.COST,
-                    buttons = listOf(
+            val p = gameState.powerUps
+            val powerButtons = listOf(
                         SpritePowerButton("Undo", p.undo, Color(0xFFB57BFF), Color(0xFF6B35D6), Color(0xB3B57BFF), onClick = { viewModel.undoMove() }) { drawUndoIcon() },
                         SpritePowerButton("Hammer", p.hammer, Color(0xFFC9A8FF), Color(0xFF7E4FE0), Color(0x99C9A8FF), active = gameState.hammerArmed, onClick = { viewModel.toggleHammer() }) { drawHammerIcon() },
                         SpritePowerButton("Shuffle", p.shuffle, Color(0xFFFFB25A), Color(0xFFF2601E), Color(0xB3FF963C), onClick = { viewModel.shuffle() }) { drawShuffleIcon() },
                         SpritePowerButton("Freeze", p.freeze, Color(0xFF7FD8FF), Color(0xFF2E7BE0), Color(0xB36EC8FF), active = gameState.freezeMoves > 0, onClick = { viewModel.freeze() }) { drawFreezeIcon() },
                         SpritePowerButton("Hint", p.hint, Color(0xFFFFE07A), Color(0xFFE59A12), Color(0xB3FFD25A), onClick = { viewModel.showHint() }) { drawHintIcon() }
-                    )
-                )
-            }
+            )
+            val powers: @Composable () -> Unit = { SpritePowerRow(powerButtons, PowerUps.COST) }
             val nav: @Composable () -> Unit = {
                 SpriteBottomNav(
                     items = listOf(
@@ -253,14 +240,15 @@ internal fun SpriteClassicLayout(
                 // Landscape: the controls in a column on the left, the board as big as the height allows on the right.
                 val mw = maxWidth
                 val mh = maxHeight
-                val board = minOf(mh, mw - 380.dp)
+                // Tablets give the controls a real side panel; phones need every bit for the board.
+                val board = if (tablet) minOf(mh, mw * 0.64f) else minOf(mh, mw - 380.dp)
                 val tall = mh >= 600.dp
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(minOf(460.dp, mw - board - 20.dp)).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         header()
                         Spacer(Modifier.height(gap))
                         if (tall) {
-                            hero((mh - (46.dp + 52.dp + 78.dp + 72.dp + gap * 5)).coerceIn(150.dp, 260.dp))
+                            hero((mh - (46.dp + 52.dp + 78.dp + 72.dp + gap * 5)).coerceIn(150.dp, if (tablet) 400.dp else 260.dp))
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 ScoreBox("Score", gameState.score, Modifier)
@@ -276,13 +264,35 @@ internal fun SpriteClassicLayout(
                     }
                     Box(Modifier.size(board)) { GameBoard(viewModel = viewModel) }
                 }
+            } else if (tablet) {
+                // Tablets: the board takes nearly the full width, with the power-ups in a rail beside it.
+                val rail = 104.dp
+                val fixed = 46.dp + 64.dp + 72.dp + gap * 4
+                // Foldables and small windows are too short for the banner: a score row leaves the height to the board.
+                val minHero = if (scoreRow) 80.dp else 176.dp
+                val board = minOf(maxWidth - rail - 14.dp, maxHeight - fixed - minHero)
+                val heroH = (maxHeight - fixed - board).coerceIn(minHero, if (scoreRow) 96.dp else 260.dp)
+                Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().width(board + rail + 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    header()
+                    Spacer(Modifier.height(gap))
+                    hero(heroH)
+                    Spacer(Modifier.height(gap))
+                    Zoomed(1.25f) { narrator() }
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(board)) { GameBoard(viewModel = viewModel) }
+                        SpritePowerRail(powerButtons, PowerUps.COST, Modifier.size(rail, board))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    nav()
+                }
             } else {
-            // Tablets: keep the phone proportions in a centred column.
             val w = minOf(maxWidth, 600.dp)
             val h = maxHeight
             // header, two-line bubble, power-ups (with badges), bottom menu, gaps
             val fixed = 46.dp + 52.dp + 78.dp + 72.dp + gap * 5
-            val heroH = (h - fixed - w).coerceIn(170.dp, 224.dp)
+            // On ordinary phones the banner gives way first, so the board gets the room.
+            val heroH = if (short) 74.dp else (h - fixed - w).coerceIn(148.dp, 224.dp)
             val board = minOf(w, h - fixed - heroH)
             Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().width(w), horizontalAlignment = Alignment.CenterHorizontally) {
                 header()
@@ -317,6 +327,7 @@ fun ClassicScreen(game: GameViewModel, resume: Boolean) {
     var showGridSizeDialog by remember { mutableStateOf(false) }
     var showGameOverDialog by remember { mutableStateOf(true) }
     val coins by viewModel.coins.collectAsState()
+    val canUndo by viewModel.canUndo.collectAsState()
     val seenSprites by viewModel.seenSprites.collectAsState()
     var showCollection by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -329,13 +340,17 @@ fun ClassicScreen(game: GameViewModel, resume: Boolean) {
             when (soundId) {
                 SoundManager.SOUND_MOVE -> { SpriteSfx.play(SpriteSfx.Sound.SLIDE); SpriteSfx.play(SpriteSfx.Sound.POP, delayMs = 335) }
                 SoundManager.SOUND_MERGE -> {
-                    val top = s.tileAnimationInfo.filterValues { it.isMerged }.keys.maxOfOrNull { (r, c) -> s.grid.getOrNull(r)?.getOrNull(c) ?: 0 } ?: 4
+                    val made = mergedValues(s.grid, s.tileAnimationInfo)
                     SpriteSfx.play(SpriteSfx.Sound.SLIDE)
-                    SpriteSfx.merge(top, delayMs = 130)
-                    if ((s.lastGain?.multiplier ?: 1) >= 2) SpriteSfx.play(SpriteSfx.Sound.COMBO, delayMs = 260)
+                    SpriteSfx.merges(made, delayMs = 130)
+                    if (made.size < 2 && (s.lastGain?.multiplier ?: 1) >= 2) SpriteSfx.play(SpriteSfx.Sound.COMBO, delayMs = 260)
                     SpriteSfx.play(SpriteSfx.Sound.POP, delayMs = 335)
                 }
-                SoundManager.SOUND_LEVEL_UP -> SpriteSfx.play(SpriteSfx.Sound.FANFARE, delayMs = 130)
+                SoundManager.SOUND_LEVEL_UP -> {
+                    // The new sprite introduces itself, then the fanfare.
+                    SpriteSfx.merges(mergedValues(s.grid, s.tileAnimationInfo), delayMs = 130)
+                    SpriteSfx.play(SpriteSfx.Sound.FANFARE, delayMs = 520)
+                }
                 SoundManager.SOUND_GAME_OVER -> SpriteSfx.play(SpriteSfx.Sound.SAD)
                 else -> {}
             }
@@ -388,9 +403,21 @@ fun ClassicScreen(game: GameViewModel, resume: Boolean) {
 
     LaunchedEffect(gameState.isGameOver) { if (!gameState.isGameOver) showGameOverDialog = true }
 
-    if (gameState.isGameOver && showGameOverDialog) {
+    // The card steps aside while the player picks a sprite to break, and comes back if they put the hammer away.
+    if (gameState.isGameOver && showGameOverDialog && !gameState.hammerArmed && gameState.breakingCell == null) {
+        val p = gameState.powerUps
+        val undo = canUndo && (p.undo > 0 || coins >= PowerUps.COST)
+        val hammer = p.hammer > 0 || coins >= PowerUps.COST
         SpriteGameOverDialog(
             score = gameState.score,
+            body = if (undo || hammer) "Nobody can slide anywhere. Use a power-up to keep going, or start again."
+                else "Nobody can slide anywhere. Start again and beat that score!",
+            rescue = if (undo || hammer) {
+                {
+                    if (undo) RescueButton("Undo last move", p.undo, "Classic_Rescue_Undo") { viewModel.undoMove() }
+                    if (hammer) RescueButton("Break a sprite", p.hammer, "Classic_Rescue_Hammer") { viewModel.toggleHammer() }
+                }
+            } else null,
             onNewGame = { showGameOverDialog = false; showGridSizeDialog = true },
             onExit = { Nav.back() }
         )

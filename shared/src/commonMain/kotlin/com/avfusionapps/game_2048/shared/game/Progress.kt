@@ -73,7 +73,7 @@ object Achievements {
         Achievement("combo_5", "Unstoppable", "Reach the x5 combo", 32, Tier.SILVER, 5) { it.bestCombo },
         Achievement("chain_3", "Chain Reaction", "Chain 3 merges with one shot", 16, Tier.BRONZE, 3) { it.bestChain },
         Achievement("chain_5", "Domino Effect", "Chain 5 merges with one shot", 256, Tier.GOLD, 5) { it.bestChain },
-        Achievement("shooter_256", "Sharpshooter", "Make a 256 in Neon Shooter", 256, Tier.SILVER, 256) { it.shooterBestTile },
+        Achievement("shooter_256", "Sharpshooter", "Make a 256 in Shooter", 256, Tier.SILVER, 256) { it.shooterBestTile },
         Achievement("score_10000", "Five Figures", "Score 10,000 in one game", 128, Tier.SILVER, 10000) { it.bestScore },
         Achievement("score_50000", "High Roller", "Score 50,000 in one game", 2048, Tier.GOLD, 50000) { it.bestScore },
         Achievement("rock_1", "Rock Breaker", "Smash a Shadow Rock", -1, Tier.BRONZE, 1) { it.rocksSmashed },
@@ -134,7 +134,7 @@ data class DailyChallenge(
             DailyKind.MERGES -> "Merge $target times today"
             DailyKind.COMBO -> "Reach a x$target combo in Classic"
             DailyKind.SHOOTER_CHAIN -> "Chain $target merges with one shot"
-            DailyKind.SHOOTER_TILE -> "Make a $target in Neon Shooter"
+            DailyKind.SHOOTER_TILE -> "Make a $target in Shooter"
         }
     /** The mode that best fits the challenge, for its Play button. */
     val mode: GameMode
@@ -185,7 +185,7 @@ object Progress {
     private const val SEEN_WELCOME = "progress_seen_elemental_welcome"
     private const val AUTH_PROMPT_DONE = "progress_auth_prompt_done"
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main) // the same thread as the game, so coins never race
     private val mutex = Mutex()
     private var started = false
 
@@ -216,6 +216,12 @@ object Progress {
         _authPromptDone.value = KeyValueStore.getBool(AUTH_PROMPT_DONE, false)
         _daily.value = refreshDaily()
         _stats.value = readStats()
+    }
+
+    /** Rolls the daily challenge over when the date changed since it was last read. */
+    fun checkDay() {
+        if (!started) init()
+        scope.launch { mutex.withLock { if (_daily.value?.date != todayKey()) _daily.value = refreshDaily() } }
     }
 
     private fun readSet(key: String): Set<String> =

@@ -29,9 +29,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +51,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -169,8 +174,10 @@ internal fun SpriteNightBackground(modifier: Modifier = Modifier, scene: Boolean
                 drawPath(hillFront, Color(0xFF1A0D42))
             }
             if (moon) {
-                drawCircle(Color(0xFFFFF2C6).copy(alpha = 0.85f), radius = 18f * sx, center = Offset(330f * sx, 28f * sy))
-                drawCircle(Color(0xFF2B1870), radius = 16f * sx, center = Offset(338f * sx, 22f * sy))
+                // A real crescent: painting a sky-coloured disc over the moon showed against the hills and stars.
+                val moonPath = Path().apply { addOval(Rect(Offset(330f * sx, 28f * sy), 18f * sx)) }
+                val bite = Path().apply { addOval(Rect(Offset(338f * sx, 22f * sy), 16f * sx)) }
+                drawPath(Path.combine(PathOperation.Difference, moonPath, bite), Color(0xFFFFF2C6).copy(alpha = 0.85f))
             }
         }
     }
@@ -201,7 +208,10 @@ internal fun SpriteClassicHeader(
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .drawBehind { drawCircle(Color(0x80FFB547), radius = size.minDimension / 2f + 6.dp.toPx()) }
+                .drawBehind {
+                    val r = size.minDimension / 2f + 9.dp.toPx()
+                    drawCircle(Brush.radialGradient(0.6f to Color(0x99FFB547), 1f to Color(0x00FFB547), radius = r), radius = r)
+                }
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(Color(0xFF5A2CB8), Color(0xFF2A1366))))
                 .border(2.dp, Color(0xFFFFB547), CircleShape),
@@ -320,6 +330,7 @@ internal fun SpriteHero(
     val scale = (height.value / 224f).coerceIn(0.75f, maxScale)
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(height)) {
         val w = maxWidth
+        val wide = showScores && w >= 640.dp
         // title (Blaze stands below it; on tall banners there is room to spare)
         Column(Modifier.align(Alignment.TopCenter).offset(y = if (height > 240.dp) (-6).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
@@ -344,20 +355,24 @@ internal fun SpriteHero(
                 .offset(y = (-8).dp)
                 .size(150.dp * scale, 34.dp * scale)
                 .drawBehind {
-                    drawOval(Color(0x73FF8C3C), topLeft = Offset(-18.dp.toPx(), -14.dp.toPx()), size = Size(size.width + 36.dp.toPx(), size.height + 28.dp.toPx()), alpha = 0.5f)
+                    ovalGlow(Color(0x8CFF8C3C), topLeft = Offset(-30.dp.toPx(), -20.dp.toPx()), size = Size(size.width + 60.dp.toPx(), size.height + 40.dp.toPx()))
                     drawOval(Brush.radialGradient(0f to Color(0xFF7C6AA8), 0.7f to Color(0xFF3B2D63), center = Offset(size.width / 2f, size.height * 0.3f), radius = size.width * 0.6f))
                     drawArc(Color.White.copy(alpha = 0.18f), 200f, 140f, false, topLeft = Offset(size.width * 0.06f, 2.dp.toPx()), size = Size(size.width * 0.88f, size.height * 0.9f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
                 }
         )
         // side sprites
         sides.forEachIndexed { k, s ->
-            val x = if (s.left) w * s.x else w - w * s.x - s.size * scale
+            val size = s.size * scale * if (wide) 1.35f else 1f
+            // Wide banners: the friends gather around Blaze instead of standing out at the edges.
+            val at = if (wide) 0.19f + s.x * 0.9f else s.x
+            val bottom = if (wide) s.bottom - 32.dp else s.bottom // clear of the title
+            val x = if (s.left) w * at else w - w * at - size
             Box(
                 Modifier
-                    .offset(x = x, y = height - s.bottom * scale - s.size * scale)
+                    .offset(x = x, y = height - bottom * scale - size)
                     // read the clock in the layer, so the bob moves the layer without recomposing the banner
                     .graphicsLayer { translationY = -7f * pingPong(cycle(clock.value, 3.2f, s.delay)) * density }
-                    .size(s.size * scale)
+                    .size(size)
             ) {
                 SpriteTile(
                     value = s.value, modifier = Modifier.fillMaxSize(), showCard = false, showNumber = false, showEffects = false,
@@ -371,7 +386,8 @@ internal fun SpriteHero(
             Modifier
                 .align(Alignment.BottomCenter)
                 .offset(y = (-22).dp * scale)
-                .size(124.dp * scale)
+                // On short banners he shrinks to fit under the title instead of covering its letters.
+                .size(minOf(124.dp * scale, height - 102.dp * scale))
         ) {
             SpriteTile(
                 value = 64, modifier = Modifier.fillMaxSize(), showCard = false, showNumber = false, showEffects = false,
@@ -381,8 +397,8 @@ internal fun SpriteHero(
         }
         // score panels
         if (showScores) {
-            ScoreBox("Score", score, Modifier.align(Alignment.BottomStart))
-            ScoreBox("Best", best, Modifier.align(Alignment.BottomEnd))
+            Box(Modifier.align(Alignment.BottomStart)) { Zoomed(if (wide) 1.35f else 1f) { ScoreBox("Score", score, Modifier) } }
+            Box(Modifier.align(Alignment.BottomEnd)) { Zoomed(if (wide) 1.35f else 1f) { ScoreBox("Best", best, Modifier) } }
         }
     }
 }
@@ -427,6 +443,8 @@ internal fun SpriteNarratorRow(text: String, textKey: Int, combo: Int, freezeMov
             color = Color(0xFFF6F0FF),
             fontSize = 14.sp,
             lineHeight = 18.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
                 .graphicsLayer {
@@ -435,11 +453,13 @@ internal fun SpriteNarratorRow(text: String, textKey: Int, combo: Int, freezeMov
                     scaleX = s
                     scaleY = s
                 }
-                .heightIn(min = 36.dp)
+                // Always two lines tall, so the board never moves when Blaze says something longer.
+                .height(50.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(PanelDark)
                 .border(1.dp, Line, RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp, vertical = 7.dp)
+                .padding(horizontal = 12.dp)
+                .wrapContentHeight(Alignment.CenterVertically)
         )
         val hot = combo >= 2
         Tag(
@@ -492,57 +512,81 @@ internal class SpritePowerButton(
 /** v3 power-ups: big glossy squares with a glow, a light rim, and their charges (or price) on a badge. */
 @Composable
 internal fun SpritePowerRow(buttons: List<SpritePowerButton>, cost: Int, modifier: Modifier = Modifier) {
-    val clock = com.avfusionapps.game_2048.shared.sprites.spriteTime()
     Row(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-        buttons.forEach { b ->
-            val interaction = remember { MutableInteractionSource() }
-            val pressed by interaction.collectIsPressedAsState()
-            val buy = b.charges <= 0
-            Box(
-                modifier = Modifier
-                    .size(62.dp)
-                    .testTag("PowerUp_${b.label}")
-                    .semantics { contentDescription = if (buy) "${b.label}, buy one for $cost coins" else "${b.label}, ${b.charges} left" }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scale(if (pressed) 0.9f else 1f)
-                        .drawBehind {
-                            val k = if (b.active) pingPong(cycle(clock.value, 1f)) else 0f
-                            val blur = (14f + 12f * k).dp.toPx()
-                            drawSoftGlow(b.glow, 18.dp.toPx(), blur * 0.5f)
-                            if (k > 0f) drawRoundRect(Color.White.copy(alpha = 0.4f * k), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()), size = Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(4.dp.toPx() * k))
-                        }
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Brush.linearGradient(listOf(b.top, b.bottom), start = Offset(0f, 0f), end = Offset(120f, 190f)))
-                        .drawBehind {
-                            drawRect(Color.White.copy(alpha = 0.35f), size = Size(size.width, 3.dp.toPx()))
-                            drawRect(Color.Black.copy(alpha = 0.25f), topLeft = Offset(0f, size.height - 5.dp.toPx()), size = Size(size.width, 5.dp.toPx()))
-                        }
-                        .border(2.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                        .clickable(interactionSource = interaction, indication = null, onClick = b.onClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.size(34.dp)) {
-                        translate(0f, 2.dp.toPx()) { b.icon(this) }
+        buttons.forEach { PowerButton(it, cost, 62.dp) }
+    }
+}
+
+/** Tablets: the power-ups stand in a tray beside the board, larger and with their names. */
+@Composable
+internal fun SpritePowerRail(buttons: List<SpritePowerButton>, cost: Int, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(28.dp)).background(Color(0x990A041E)).border(1.dp, Line, RoundedCornerShape(28.dp))) {
+        // Short windows (foldables): larger buttons without their names, rather than tiny ones with them.
+        val named = maxHeight >= 520.dp
+        val side = minOf(maxWidth - 30.dp, if (named) (maxHeight - 60.dp) / buttons.size - 30.dp else (maxHeight - 20.dp) / buttons.size - 16.dp, 84.dp)
+        Column(Modifier.fillMaxSize().padding(vertical = 10.dp), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
+            buttons.forEach { b ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PowerButton(b, cost, side)
+                    if (named) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(b.label, color = Color.White, fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 6.dp, y = 6.dp)
-                        .widthIn(min = 26.dp)
-                        .height(26.dp)
-                        .clip(CircleShape)
-                        .background(if (buy) Gold else Color.White)
-                        .border(2.dp, Outline, CircleShape)
-                        .padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (buy) "$cost" else "${b.charges}", color = Outline, fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = if (buy) 12.sp else 15.sp, lineHeight = 16.sp)
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun PowerButton(b: SpritePowerButton, cost: Int, side: Dp) {
+    val clock = com.avfusionapps.game_2048.shared.sprites.spriteTime()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val buy = b.charges <= 0
+    Box(
+        modifier = Modifier
+            .size(side)
+            .testTag("PowerUp_${b.label}")
+            .semantics(mergeDescendants = true) { contentDescription = if (buy) "${b.label}, buy one for $cost coins" else "${b.label}, ${b.charges} left" }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(if (pressed) 0.9f else 1f)
+                .drawBehind {
+                    val k = if (b.active) pingPong(cycle(clock.value, 1f)) else 0f
+                    val blur = (14f + 12f * k).dp.toPx()
+                    drawSoftGlow(b.glow, 18.dp.toPx(), blur * 0.5f)
+                    if (k > 0f) drawRoundRect(Color.White.copy(alpha = 0.4f * k), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()), size = Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(4.dp.toPx() * k))
+                }
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(b.top, b.bottom), start = Offset(0f, 0f), end = Offset(120f, 190f)))
+                .drawBehind {
+                    drawRect(Color.White.copy(alpha = 0.35f), size = Size(size.width, 3.dp.toPx()))
+                    drawRect(Color.Black.copy(alpha = 0.25f), topLeft = Offset(0f, size.height - 5.dp.toPx()), size = Size(size.width, 5.dp.toPx()))
+                }
+                .border(2.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .clickable(interactionSource = interaction, indication = null, onClick = b.onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.size(side * 0.55f)) {
+                translate(0f, 2.dp.toPx()) { b.icon(this) }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 6.dp, y = 6.dp)
+                .widthIn(min = 26.dp)
+                .height(26.dp)
+                .clip(CircleShape)
+                .background(if (buy) Gold else Color.White)
+                .border(2.dp, Outline, CircleShape)
+                .padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (buy) "$cost" else "${b.charges}", color = Outline, fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = if (buy) 12.sp else 15.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -689,13 +733,14 @@ internal fun SpriteShooterHud(
                 Text("×${combo.coerceAtLeast(1)}", fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, lineHeight = 26.sp, color = Color(0xFF7A2A08), modifier = Modifier.offset(y = 2.dp))
                 Text(
                     "×${combo.coerceAtLeast(1)}", fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, lineHeight = 26.sp,
-                    style = TextStyle(brush = Brush.verticalGradient(listOf(Color(0xFFFFE07A), Color(0xFFFF8A1F))))
+                    // built on the same base style as its shadow above, so the two line up
+                    style = LocalTextStyle.current.merge(TextStyle(brush = Brush.verticalGradient(listOf(Color(0xFFFFE07A), Color(0xFFFF8A1F)))))
                 )
             }
         }
         val k = if (goalNear) pingPong(cycle(clock.value, 1f)) else 0f
         HudBox(goalModifier.weight(1f), border = Color(0x80FFC93A), glow = if (k > 0.01f) Gold.copy(alpha = 0.6f * k) else null, ring = 4f * k) {
-            HudLabel("Next goal")
+            HudLabel("Goal")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Canvas(Modifier.size(20.dp)) {
                     fit(24f) {

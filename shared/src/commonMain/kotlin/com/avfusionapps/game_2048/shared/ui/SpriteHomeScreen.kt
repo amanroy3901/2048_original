@@ -136,8 +136,8 @@ internal fun SpriteHomeScreen(
         SpriteNightBackground(Modifier.fillMaxSize(), scene = true, hillsTop = hills, moon = !sideBySide)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         // Tablets: draw the whole menu larger so tiles and text keep their phone proportions.
-        val grow = if (maxWidth > maxHeight) minOf(maxWidth / 900.dp, maxHeight / 520.dp) else maxWidth / 440.dp
-        val zoom = grow.coerceIn(1f, 1.4f)
+        val grow = if (maxWidth > maxHeight) minOf(maxWidth / 900.dp, maxHeight / 520.dp) else minOf(maxWidth / 440.dp, maxHeight / 760.dp)
+        val zoom = grow.coerceIn(1f, 1.75f)
         CompositionLocalProvider(LocalDensity provides Density(density.density * zoom, density.fontScale)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val side = maxWidth > maxHeight && maxWidth >= 560.dp
@@ -275,11 +275,12 @@ private fun DailyStrip(daily: DailyChallenge?, actions: HomeActions, compact: Bo
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("DAILY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text(
-                        if (d.streak > 0) "  🔥 ${d.streak}  ·  ${untilMidnight()} left" else "  ·  ${untilMidnight()} left",
+                        // words, not an emoji: Compose on iOS draws emoji as empty boxes
+                        if (d.streak > 0) "  ·  Day ${d.streak}  ·  ${untilMidnight()} left" else "  ·  ${untilMidnight()} left",
                         color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(d.title, color = Color.White, fontFamily = displayFont(), fontSize = if (compact) 15.sp else 17.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(d.title, Color.White, displayFont(), if (compact) 15.sp else 17.sp)
                 Spacer(Modifier.height(4.dp))
                 val shown = d.progress.coerceAtMost(d.target)
                 val tile = d.kind.name.contains("TILE")
@@ -482,10 +483,7 @@ private fun dailySprite(d: DailyChallenge): Int = when (d.kind.name) {
 }
 
 private fun untilMidnight(): String {
-    // No time-zone API in common code: counts down to the next UTC midnight.
-    val day = 86_400_000L
-    val left = day - (com.avfusionapps.game_2048.shared.platform.nowMillis() % day)
-    val mins = left / 60_000L
+    val mins = com.avfusionapps.game_2048.shared.platform.millisToMidnight() / 60_000L
     return "${mins / 60}h ${mins % 60}m"
 }
 

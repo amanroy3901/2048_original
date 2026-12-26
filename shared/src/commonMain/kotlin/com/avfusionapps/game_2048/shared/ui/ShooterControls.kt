@@ -210,7 +210,7 @@ internal fun ShooterLevelBar(
             )
             Text(
                 "${formatXp(xp)} / ${formatXp(xpNeeded)}",
-                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                color = Color.White, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1
             )
         }
     }
@@ -350,7 +350,7 @@ internal fun ShooterPowerBar(
         if (!vertical) {
             val slotW = (maxWidth - gap * 4) / 5
             val slotH = maxHeight.coerceAtLeast(64.dp)
-            val sq = minOf(slotW * 0.86f, slotH * 0.68f, 60.dp)
+            val sq = minOf(slotW * 0.86f, slotH * 0.68f, if (LocalTablet.current.isTablet) 74.dp else 60.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                 val slot = Modifier.width(slotW).height(slotH)
                 PowerSlot(PowerStyle.UNDO, state.powerUps.undo, state.enabled && state.canUndo, false, sq, slot.tutorialAnchor(TutorialAnchor.UNDO), onUndo) { drawUndoIcon() }
@@ -361,7 +361,7 @@ internal fun ShooterPowerBar(
             }
         } else {
             val slotW = (maxWidth - gap) / 2
-            val sq = minOf(slotW * 0.8f, 56.dp)
+            val sq = minOf(slotW * 0.8f, if (LocalTablet.current.isTablet) 84.dp else 56.dp)
             val slotH = sq + 26.dp
             Column(verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) {
                 NextSlot(state, sq, Modifier.fillMaxWidth().height(slotH).tutorialAnchor(TutorialAnchor.SKIP), onNext, nextTile)
@@ -446,13 +446,13 @@ private fun PowerSlot(
         }
         Spacer(Modifier.height(3.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(style.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Spacer(Modifier.width(3.dp))
+            Text(style.label, color = Color.White, fontSize = if (LocalTablet.current.isTablet) 14.sp else 11.5.sp, letterSpacing = 0.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(2.dp))
             if (buy) {
                 CoinIcon(Modifier.size(11.dp))
                 Text("${DropPowerUps.COST}", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             } else {
-                Text("($charges)", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("($charges)", color = Muted, fontSize = if (LocalTablet.current.isTablet) 13.sp else 11.sp, letterSpacing = 0.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -502,7 +502,8 @@ private fun NextSlot(
         }
         Text(
             "NEXT", color = if (used) Muted else Color.White,
-            fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1
+            fontSize = if (sq < 54.dp) 13.sp else 16.sp, lineHeight = if (sq < 54.dp) 15.sp else 20.sp,
+            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1, softWrap = false
         )
     }
 }
