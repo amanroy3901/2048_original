@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -69,6 +70,8 @@ data class GameState(
 const val SHADOW_ROCK = -1
 const val ROCK_LIFETIME = 12
 private const val DRY_MOVES_FOR_ROCK = 10
+/** Boards kept for Undo. */
+private const val UNDO_BOARDS = 10
 private const val BONKS_FOR_ROCK = 3
 
 data class BoardNotice(val text: String, val key: Long = nowMillis() * 1000 + (noticeSeq++))
@@ -134,6 +137,9 @@ class GameViewModel {
     }
 
     private val settingsRepository = GameSettingsRepository
+    private var hammerJob: Job? = null
+    /** This game is in the stats already (undoing back to the first board must not count it again). */
+    private var gameCounted = false
     private val gameMoveRepository = GameMoveRepository()
 
     private var _state by mutableStateOf(GameState())
@@ -214,7 +220,6 @@ class GameViewModel {
     fun setHasSeenClassicTutorial(hasSeen: Boolean) = settingsRepository.updateHasSeenClassicTutorial(hasSeen)
     fun updateSoundEnabled(enabled: Boolean) = settingsRepository.updateSoundEnabled(enabled)
     fun updateVibrationEnabled(enabled: Boolean) = settingsRepository.updateVibrationEnabled(enabled)
-    /** Reminders are not scheduled on iOS yet; only the setting is stored. */
     fun updateRemindersEnabled(enabled: Boolean) = settingsRepository.updateRemindersEnabled(enabled)
 
     private fun calculateCurrentLevel(grid: List<List<Int>>): Int {
@@ -239,6 +244,8 @@ class GameViewModel {
         val unlockedLevels = settingsRepository.loadUnlockedLevels()
         val lastMove = gameMoveRepository.getLastMove()
         if (lastMove != null) {
+            // A stuck board is not offered as a game to continue.
+            val stuck = isGameOver(lastMove.grid)
             updateGameState(
                 gameState.copy(
                     playerName = initialName,
@@ -249,10 +256,12 @@ class GameViewModel {
                     score = lastMove.score,
                     gridSize = lastMove.grid.size,
                     moveCount = lastMove.moveNumber,
-                    hasSavedGame = true
+                    rockTtl = rockTtlFor(lastMove.grid),
+                    isGameOver = stuck,
+                    hasSavedGame = !stuck
                 )
             )
-            _resumePrompt.value = true
+            _resumePrompt.value = !stuck
         } else {
             updateGameState(
                 gameState.copy(
@@ -307,6 +316,8 @@ class GameViewModel {
 
     /** Resets the game board (adds initial tiles), score, and move count. Keeps name/high score. */
     fun initializeGame() {
+        hammerJob?.cancel()
+        gameCounted = false
         val size = gameState.gridSize
         val newGrid = MutableList(size) { MutableList(size) { 0 } }
         addRandomTile(newGrid)
@@ -357,7 +368,7 @@ class GameViewModel {
                         hammerArmed = false,
                         breakingCell = null,
                         lastGain = null,
-                        rockTtl = if (lastMove.grid.flatten().contains(SHADOW_ROCK)) ROCK_LIFETIME else 0,
+                        rockTtl = rockTtlFor(lastMove.grid),
                         dryMoves = 0,
                         bonks = 0,
                         notice = null
@@ -381,6 +392,7 @@ class GameViewModel {
         if (gameState.isGameOver || gameState.breakingCell != null) return
         if (gameState.hammerArmed) updateGameState(gameState.copy(hammerArmed = false))
 
+        val before = gameState
         val currentGrid = gameState.grid
         val size = gameState.gridSize
         val newGrid = MutableList(size) { MutableList(size) { 0 } }
@@ -398,7 +410,7 @@ class GameViewModel {
             scoreIncreaseThisTurn += lineScore
 
             processedLine.forEachIndexed { resultIndex, processedTile ->
-                if (processedTile.value > 0) {
+                if (processedTile.value != 0) { // the Shadow Rock (-1) slides along too
                     val finalPos = getFinalPosition(i, resultIndex, direction, size)
                     newGrid[finalPos.first][finalPos.second] =
                         processedTile.value
@@ -521,7 +533,8 @@ class GameViewModel {
             }
 
             // Long-term progress: stats, achievements and the daily challenge.
-            if (gameState.moveCount == 0) Progress.gameStarted(GameMode.CLASSIC)
+            if (gameState.moveCount == 0 && !gameCounted) Progress.gameStarted(GameMode.CLASSIC)
+            gameCounted = true
             Progress.merged(GameMode.CLASSIC, mergedValues)
             if (newCombo >= 2) Progress.combo(newCombo)
             if (scoreIncreaseThisTurn > 0) Progress.score(newScore)
@@ -556,26 +569,12 @@ class GameViewModel {
                 settingsRepository.saveLevels(currentLevel, newUnlockedLevels)
             }
 
-            viewModelScope.launch {
-                val moveId = gameMoveRepository.saveMove(newGrid, newScore, newMoveCount)
-                println("Saved move #$newMoveCount with ID $moveId, grid size: ${newGrid.size}")
-
-                gameMoveRepository.keepOnlyLastMoves(3)
-                updateCanUndoState()
-
-                if (!gameOver) {
-                    updateGameState(gameState.copy(hasSavedGame = true))
-                }
-            }
-
-            if (gameOver) {
-                println("Game Over! Final Score: $newScore")
-            }
+            recordMove(before, newGrid, newScore, newMoveCount)
+            updateGameState(gameState.copy(hasSavedGame = !gameOver))
 
         } else {
             if (isGameOver(gameState.grid)) { // Check the current grid
                 updateGameState(gameState.copy(isGameOver = true))
-                println("Game Over! (No valid moves left)")
             } else {
                 // Bonk: swiping where nothing can move makes everyone dizzy and breaks the combo.
                 // Three in a row drop a Shadow Rock.
@@ -596,11 +595,7 @@ class GameViewModel {
                         moveCount += 1
                         anim = mapOf(rockAt to TileAnimationInfo(isNew = true))
                         notice = BoardNotice("Three bonks in a row. A Shadow Rock fell in!")
-                        viewModelScope.launch {
-                            gameMoveRepository.saveMove(g, gameState.score, moveCount)
-                            gameMoveRepository.keepOnlyLastMoves(3)
-                            updateCanUndoState()
-                        }
+                        recordMove(before, g, before.score, moveCount)
                     }
                 }
                 _soundEvent.tryEmit(SoundManager.SOUND_MOVE)
@@ -706,7 +701,7 @@ class GameViewModel {
     /** Smashes the tile at (row, col): plays the break animation, then empties the cell as a new move. */
     fun hammerAt(row: Int, col: Int) {
         if (!gameState.hammerArmed || gameState.grid[row][col] == 0) return
-        viewModelScope.launch {
+        hammerJob = viewModelScope.launch {
             if (!takeCharge(PowerUp.HAMMER)) {
                 updateGameState(gameState.copy(hammerArmed = false))
                 return@launch
@@ -756,6 +751,7 @@ class GameViewModel {
 
     /** Saves a board changed by a power-up as its own move, so Undo can take it back. */
     private fun commitPowerUpBoard(grid: List<List<Int>>, anim: Map<Pair<Int, Int>, TileAnimationInfo>) {
+        val before = gameState
         val newMoveCount = gameState.moveCount + 1
         updateGameState(
             gameState.copy(
@@ -769,16 +765,25 @@ class GameViewModel {
                 notice = if (gameState.rockTtl > 0 && !grid.flatten().contains(SHADOW_ROCK)) BoardNotice("Smashed the Shadow Rock!") else gameState.notice
             )
         )
-        gameMoveRepository.saveMove(grid, gameState.score, newMoveCount)
-        gameMoveRepository.keepOnlyLastMoves(3)
+        recordMove(before, grid, gameState.score, newMoveCount)
+    }
+
+    /** Saves a board for Undo and for coming back later. The board the game was dealt goes in first, so move 1 can be undone. */
+    private fun recordMove(before: GameState, grid: List<List<Int>>, score: Int, moveNumber: Int) {
+        if (gameMoveRepository.getLastMove() == null) gameMoveRepository.saveMove(before.grid, before.score, before.moveCount)
+        gameMoveRepository.saveMove(grid, score, moveNumber)
+        gameMoveRepository.keepOnlyLastMoves(UNDO_BOARDS)
         updateCanUndoState()
     }
+
+    private fun rockTtlFor(grid: List<List<Int>>) = if (grid.any { SHADOW_ROCK in it }) ROCK_LIFETIME else 0
 
     /**
      * Undoes the last move by restoring the previous game state from the database.
      * @return True if the undo was successful, false if there are no moves to undo.
      */
     fun undoMove() {
+        if (gameState.breakingCell != null) return // the hammer is still landing
         viewModelScope.launch {
             val moves = gameMoveRepository.getLastMoves(2)
 
@@ -816,7 +821,7 @@ class GameViewModel {
                 gameMoveRepository.deleteMoveById(latest.id)
                 updateCanUndoState()
             } else {
-                toast("At least 2 move is required to use Undo")
+                toast("Nothing to undo yet.")
             }
         }
     }
@@ -829,10 +834,6 @@ class GameViewModel {
         viewModelScope.launch {
             val lastMove = gameMoveRepository.getLastMove()
             if (lastMove != null) {
-                println("Resuming game with grid: ${lastMove.grid}")
-                println("Grid size: ${lastMove.grid.size}x${lastMove.grid.firstOrNull()?.size ?: 0}")
-                println("Score: ${lastMove.score}, Move: ${lastMove.moveNumber}")
-
                 val gridSize = lastMove.grid.size
                 
                 // Recalculate current level from the resumed grid
@@ -847,13 +848,14 @@ class GameViewModel {
                     currentLevel = resumedCurrentLevel,
                     unlockedLevels = resumedUnlockedLevels,
                     tileAnimationInfo = emptyMap(),
-                    isGameOver = false,
+                    // A board that was already stuck comes back as game over, not as a live game with no moves.
+                    isGameOver = isGameOver(lastMove.grid),
+                    rockTtl = if (gameState.rockTtl > 0) gameState.rockTtl else rockTtlFor(lastMove.grid),
                     hasSavedGame = false
                 )
                 updateCanUndoState()
             } else {
                 // If no saved move found, initialize a new game
-                println("No saved game found, starting new game")
                 initializeGame()
             }
         }
@@ -1036,12 +1038,12 @@ class GameViewModel {
         // Find the best move using a simple heuristic (highest score yield)
         val bestMove = findBestMove(gameState.grid)
         if (bestMove == null) {
-            toast("No obvious good moves!")
+            toast("No obvious good moves here.")
             return
         }
         viewModelScope.launch {
             if (takeCharge(PowerUp.HINT)) {
-                toast("Try swiping ${bestMove.name}")
+                toast("Try swiping ${bestMove.name.lowercase()}.")
             }
         }
     }

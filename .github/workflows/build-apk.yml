@@ -5,6 +5,8 @@ on:
     branches:
       - claude/last-change-review-bni0gc
       - develop
+      - 'release/android-*'
+      - 'hotfix/*'
   workflow_dispatch:
 
 jobs:

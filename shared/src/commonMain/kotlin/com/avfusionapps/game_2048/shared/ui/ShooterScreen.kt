@@ -112,6 +112,8 @@ private const val ROWS = DropMergeConfig.ROWS
 @Composable
 fun ShooterScreen(vm: DropMergeViewModel) {
     val viewModel = vm
+    // Coming back after "Home" on the game-over card starts a new game instead of showing the card again.
+    remember { if (viewModel.gameState.value.isGameOver) viewModel.startNewGame(); true }
     val theme = ShooterTheme
     val gameState by viewModel.gameState.collectAsState()
     val bestScore by viewModel.bestScore.collectAsState(initial = 0)
@@ -127,7 +129,7 @@ fun ShooterScreen(vm: DropMergeViewModel) {
         "Grow your tiles up to reach this goal tile",
         "UNDO takes back your last shot. Shuffle, Remove and Freeze get you out of a jam",
         "NEXT swaps the sprite you're about to shoot, once per shot",
-        "You've got it! Keep chaining merges 🎉"
+        "You've got it! Keep chaining merges."
     )
     val showTutorial = hasSeenTutorial == false && !tutorialDismissed && !gameState.isGameOver
     val tutorialStep = gameState.moveCount.coerceAtMost(tutorialTips.lastIndex)
@@ -171,7 +173,7 @@ fun ShooterScreen(vm: DropMergeViewModel) {
                     DropGameEvent.SKIP -> com.avfusionapps.game_2048.shared.game.SpriteSfx.play(com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.WHOOSH)
                     DropGameEvent.POWER -> com.avfusionapps.game_2048.shared.game.SpriteSfx.play(if (viewModel.gameState.value.freezeShots > 0) com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.FREEZE else com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.WHOOSH)
                     DropGameEvent.MERGE -> com.avfusionapps.game_2048.shared.game.SpriteSfx.merge(step?.gained ?: 4, delayMs = 155)
-                    DropGameEvent.COMBO -> { com.avfusionapps.game_2048.shared.game.SpriteSfx.merge(step?.gained ?: 4, delayMs = 155); com.avfusionapps.game_2048.shared.game.SpriteSfx.play(com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.COMBO, delayMs = 260) }
+                    DropGameEvent.COMBO -> { com.avfusionapps.game_2048.shared.game.SpriteSfx.merge(step?.gained ?: 4, delayMs = 155); com.avfusionapps.game_2048.shared.game.SpriteSfx.multi((step?.chainIndex ?: 2).coerceAtLeast(2), delayMs = 155) }
                     DropGameEvent.PURGE -> com.avfusionapps.game_2048.shared.game.SpriteSfx.play(com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.CRUNCH)
                     DropGameEvent.REMOVE_HIT -> com.avfusionapps.game_2048.shared.game.SpriteSfx.play(com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.CRUNCH, delayMs = 340)
                     DropGameEvent.UNLOCK -> com.avfusionapps.game_2048.shared.game.SpriteSfx.play(com.avfusionapps.game_2048.shared.game.SpriteSfx.Sound.FANFARE, delayMs = 155)
@@ -238,7 +240,7 @@ fun ShooterScreen(vm: DropMergeViewModel) {
                 // On big/tablet portrait screens, cap the content width and center it so the
                 // board stays prominent and the HUD doesn't stretch sparse across the width.
                 val isTablet = minOf(screenW.value, screenH.value) >= 600f
-                val contentW = if (isTablet) 600.dp else screenW
+                val contentW = if (isTablet) minOf(screenW, 860.dp) else screenW
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter
@@ -357,7 +359,9 @@ private fun DropMergePortrait(
     viewModel: DropMergeViewModel
 ) {
     val hPad = screenW * 0.035f
-    val hudH = screenH * 0.092f
+    val tablet = LocalTablet.current.isTablet
+    // Tablets: the header's text grows with it, and the height saved goes to the board.
+    val hudH = if (tablet) 92.dp else screenH * 0.092f
     val barH = (screenH * 0.105f).coerceIn(72.dp, 96.dp)
     val vGap = screenH * 0.009f
 
@@ -367,20 +371,22 @@ private fun DropMergePortrait(
             .padding(horizontal = hPad),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(vGap))
+        Spacer(Modifier.height(maxOf(vGap, 10.dp))) // room for the crown under the status bar
 
         // ── Gamified HUD: pause + score / combo / next-goal ──
         if (true) {
+            Zoomed(if (tablet) 1.3f else 1f) {
             SpriteShooterHud(
                 score = gameState.score,
                 best = maxOf(bestScore, gameState.score),
                 combo = gameState.comboCount,
                 goalTarget = gameState.unlockTarget,
                 goalNear = (gameState.columns.maxOfOrNull { c -> c.maxOfOrNull { it.value } ?: 0 } ?: 0) * 2 >= gameState.unlockTarget,
-                height = hudH,
+                height = if (tablet) hudH / 1.3f else hudH,
                 onPause = { viewModel.togglePause() },
                 goalModifier = Modifier.tutorialAnchor(TutorialAnchor.GOAL)
             )
+            }
         } else DropHud(
             score = gameState.score,
             best = maxOf(bestScore, gameState.score),
@@ -460,7 +466,7 @@ private fun NextTileFace(value: Int, size: Dp) {
 
 /** A secondary button on the game-over card that spends a power-up to keep playing. */
 @Composable
-private fun RescueButton(title: String, charges: Int, testTag: String, onClick: () -> Unit) {
+internal fun RescueButton(title: String, charges: Int, testTag: String, onClick: () -> Unit) {
     val theme = ShooterTheme
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -1551,7 +1557,7 @@ private fun CoachCard(
                     if (isLast) Modifier.background(theme.accentColor)
                     else Modifier.border(1.dp, theme.accentColor.copy(alpha = 0.5f), btnShape)
                 )
-                .pointerInput(Unit) { detectTapGestures { onFinish() } }
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onFinish)
                 .padding(horizontal = 20.dp, vertical = 7.dp)
         ) {
             Text(

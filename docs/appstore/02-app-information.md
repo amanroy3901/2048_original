@@ -74,7 +74,7 @@ Source: [Age ratings values and definitions](https://developer.apple.com/help/ap
 ## 2.5 Privacy Policy URL
 
 - ASC field **Privacy Policy URL** (App Privacy page): `https://amanroy3901.github.io/privacy/privacy_elemental_sprites_ios.html`
-  - Upload `web/privacy_elemental_sprites_ios.html` from this folder to your `amanroy3901.github.io` repo under `privacy/`. The link above works only after that.
+  - The page is live (published Dec 27, 2026). If you change `web/privacy_elemental_sprites_ios.html`, copy it to the `amanroy3901/privacy` repo too.
 - The policy must mention:
   - Firebase Crashlytics (crash reports, on by default, can be turned off)
   - Google Analytics for Firebase (gameplay stats, only after the player taps Allow)
@@ -86,7 +86,7 @@ Source: [Age ratings values and definitions](https://developer.apple.com/help/ap
   - date
 
   The draft covers all of these.
-- **Don't reuse the Android policy URL.** That page describes Google Sign-In and cloud saves, which the iOS app doesn't have. It also doesn't mention Firebase Analytics or Crashlytics, which the Android app uses too, so it needs updating as well (see the README).
+- **Don't reuse the Android policy URL.** That page is live, but it describes Google sign-in, cloud saves and the Android advertising ID, which the iOS app doesn't have. It would contradict the App Privacy answers in 03.
 
 ## 2.6 Account deletion (Guideline 5.1.1(v))
 

@@ -1,5 +1,8 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.sprites.SpriteTile
+import com.avfusionapps.game_2048.ui.components.LocalTablet
+import com.avfusionapps.game_2048.ui.components.Zoomed
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.Dp
@@ -167,7 +170,7 @@ internal fun SpriteClassicLayout(
 
     val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     Box(Modifier.fillMaxSize().testTag("GameScreen_Root")) {
-        SpriteNightBackground(Modifier.fillMaxSize(), scene = true, hillsTop = safeTop + 8.dp + 106.dp)
+        SpriteNightBackground(Modifier.fillMaxSize(), scene = true, hillsTop = safeTop + 8.dp + 106.dp, moon = !LocalTablet.current.isTablet)
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -195,6 +198,8 @@ internal fun SpriteClassicLayout(
                 }
         ) {
             val gap = 10.dp
+            val tablet = LocalTablet.current.isTablet
+            val scoreRow = tablet && maxWidth < maxHeight && maxHeight < 900.dp
             val header: @Composable () -> Unit = {
                 SpriteClassicHeader(
                     level = level,
@@ -205,14 +210,19 @@ internal fun SpriteClassicLayout(
                 )
             }
             val hero: @Composable (Dp) -> Unit = { height ->
-                SpriteHero(
+                if (scoreRow) Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    ScoreBox("Score", gameState.score, Modifier)
+                    SpriteTile(64, Modifier.size(height), showCard = false, showNumber = false, showEffects = false, emotion = line.emotion)
+                    ScoreBox("Best", maxOf(best, gameState.score), Modifier)
+                } else SpriteHero(
                     score = gameState.score,
                     best = maxOf(best, gameState.score),
                     heroEmotion = line.emotion,
                     hopKey = hopKey,
                     reactValue = reactValue,
                     reactKey = reactKey,
-                    height = height
+                    height = height,
+                    maxScale = if (tablet) 1.6f else 1.15f
                 )
             }
             val narrator: @Composable () -> Unit = {
@@ -224,19 +234,15 @@ internal fun SpriteClassicLayout(
                     rockTtl = gameState.rockTtl
                 )
             }
-            val powers: @Composable () -> Unit = {
-                val p = gameState.powerUps
-                SpritePowerRow(
-                    cost = PowerUps.COST,
-                    buttons = listOf(
+            val p = gameState.powerUps
+            val powerButtons = listOf(
                         SpritePowerButton("Undo", p.undo, Color(0xFFB57BFF), Color(0xFF6B35D6), Color(0xB3B57BFF), onClick = { viewModel.undoMove(context) }) { drawUndoIcon() },
                         SpritePowerButton("Hammer", p.hammer, Color(0xFFC9A8FF), Color(0xFF7E4FE0), Color(0x99C9A8FF), active = gameState.hammerArmed, onClick = { viewModel.toggleHammer(context) }) { drawHammerIcon() },
                         SpritePowerButton("Shuffle", p.shuffle, Color(0xFFFFB25A), Color(0xFFF2601E), Color(0xB3FF963C), onClick = { viewModel.shuffle(context) }) { drawShuffleIcon() },
                         SpritePowerButton("Freeze", p.freeze, Color(0xFF7FD8FF), Color(0xFF2E7BE0), Color(0xB36EC8FF), active = gameState.freezeMoves > 0, onClick = { viewModel.freeze(context) }) { drawFreezeIcon() },
                         SpritePowerButton("Hint", p.hint, Color(0xFFFFE07A), Color(0xFFE59A12), Color(0xB3FFD25A), onClick = { viewModel.showHint(context) }) { drawHintIcon() }
-                    )
-                )
-            }
+            )
+            val powers: @Composable () -> Unit = { SpritePowerRow(powerButtons, PowerUps.COST) }
             val nav: @Composable () -> Unit = {
                 SpriteBottomNav(
                     items = listOf(
@@ -251,14 +257,15 @@ internal fun SpriteClassicLayout(
                 // Landscape: the controls in a column on the left, the board as big as the height allows on the right.
                 val mw = maxWidth
                 val mh = maxHeight
-                val board = minOf(mh, mw - 380.dp)
+                // Tablets give the controls a real side panel; phones need every bit for the board.
+                val board = if (tablet) minOf(mh, mw * 0.64f) else minOf(mh, mw - 380.dp)
                 val tall = mh >= 600.dp
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(minOf(460.dp, mw - board - 20.dp)).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         header()
                         Spacer(Modifier.height(gap))
                         if (tall) {
-                            hero((mh - (46.dp + 52.dp + 78.dp + 72.dp + gap * 5)).coerceIn(150.dp, 260.dp))
+                            hero((mh - (46.dp + 52.dp + 78.dp + 72.dp + gap * 5)).coerceIn(150.dp, if (tablet) 400.dp else 260.dp))
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 ScoreBox("Score", gameState.score, Modifier)
@@ -274,8 +281,29 @@ internal fun SpriteClassicLayout(
                     }
                     Box(Modifier.size(board)) { GameBoard(viewModel = viewModel) }
                 }
+            } else if (tablet) {
+                // Tablets: the board takes nearly the full width, with the power-ups in a rail beside it.
+                val rail = 104.dp
+                val fixed = 46.dp + 64.dp + 72.dp + gap * 4
+                // Foldables and small windows are too short for the banner: a score row leaves the height to the board.
+                val minHero = if (scoreRow) 80.dp else 176.dp
+                val board = minOf(maxWidth - rail - 14.dp, maxHeight - fixed - minHero)
+                val heroH = (maxHeight - fixed - board).coerceIn(minHero, if (scoreRow) 96.dp else 260.dp)
+                Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().width(board + rail + 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    header()
+                    Spacer(Modifier.height(gap))
+                    hero(heroH)
+                    Spacer(Modifier.height(gap))
+                    Zoomed(1.25f) { narrator() }
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(board)) { GameBoard(viewModel = viewModel) }
+                        SpritePowerRail(powerButtons, PowerUps.COST, Modifier.size(rail, board))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    nav()
+                }
             } else {
-            // Tablets: keep the phone proportions in a centred column.
             val w = minOf(maxWidth, 600.dp)
             val h = maxHeight
             // header, two-line bubble, power-ups (with badges), bottom menu, gaps

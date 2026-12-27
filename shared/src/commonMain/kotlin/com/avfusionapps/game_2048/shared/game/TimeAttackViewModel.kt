@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
+import kotlin.time.TimeSource
 
 private data class TimeAttackProcessedTile(
     val value: Int,
@@ -82,10 +83,13 @@ class TimeAttackViewModel {
         settingsRepository.updateHasSeenTimeAttackTutorial(hasSeen)
     }
 
-    init {
-        val hasSeen = settingsRepository.hasSeenTimeAttackTutorialFlow.value ?: false
-        startNewGame(isTutorialShowing = !hasSeen)
-    }
+    // The clock only runs while the screen is up: see enter() and leave().
+
+    /** The screen opened: a fresh game, held until the tutorial is done on the first visit. */
+    fun enter() = startNewGame(isTutorialShowing = settingsRepository.hasSeenTimeAttackTutorialFlow.value != true)
+
+    /** The screen closed: stop the clock, so an abandoned game can't end (and be scored) in the background. */
+    fun leave() { timerJob?.cancel() }
 
     fun setPaused(paused: Boolean) {
         _gameState.value = _gameState.value.copy(isPaused = paused)
@@ -109,12 +113,16 @@ class TimeAttackViewModel {
 
     private fun startTimer() {
         timerJob = viewModelScope.launch {
+            var last = TimeSource.Monotonic.markNow()
             while (_gameState.value.timeRemainingMillis > 0 && !_gameState.value.isGameOver) {
                 delay(100) // Update every 100ms for smooth countdown
 
+                // Count real time: delay() always runs a little long, which made the minute last longer than 60 s.
+                val step = last.elapsedNow().inWholeMilliseconds.coerceIn(0, 500)
+                last = TimeSource.Monotonic.markNow()
                 if (!_gameState.value.isPaused) {
-                    elapsedActiveMillis += 100
-                    val newTime = _gameState.value.timeRemainingMillis - 100
+                    elapsedActiveMillis += step
+                    val newTime = _gameState.value.timeRemainingMillis - step
                     _gameState.value = _gameState.value.copy(timeRemainingMillis = max(0, newTime))
 
                     if (newTime <= 0) {
@@ -502,9 +510,9 @@ class TimeAttackViewModel {
     fun showHint() {
         val bestMove = findBestMove(_gameState.value.grid)
         if (bestMove != null) {
-            _toast.tryEmit("Try swiping ${bestMove.name}")
+            _toast.tryEmit("Try swiping ${bestMove.name.lowercase()}")
         } else {
-            _toast.tryEmit("No obvious good moves!")
+            _toast.tryEmit("No obvious good moves here")
         }
     }
 

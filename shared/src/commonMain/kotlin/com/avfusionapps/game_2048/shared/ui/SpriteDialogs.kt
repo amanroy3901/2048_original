@@ -79,9 +79,10 @@ private val Bounce = SafeCubicEasing(0.3f, 1.6f, 0.5f, 1f)
 /** A centred sprite-panel dialog. */
 @Composable
 internal fun SpriteDialog(onDismiss: () -> Unit, dismissable: Boolean = true, testTag: String = "", content: @Composable ColumnScope.() -> Unit) {
+    if (!LocalScreenIsCurrent.current) return
     Dialog(onDismissRequest = { if (dismissable) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // The screen behind holds still while the dialog's own sprites keep moving.
-        com.avfusionapps.game_2048.shared.sprites.SpriteCover {
+        DialogCover {
         Column(
             Modifier
                 .padding(22.dp)
@@ -115,16 +116,17 @@ private fun ScoreLine(label: String, value: Int) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text(commas(value), color = Color.White, fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+        Text(commas(value), color = Color.White, fontFamily = numberFont(), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp,
+            modifier = Modifier.offset(y = 3.dp)) // the digits sit high in the font's line
     }
 }
 
 /** A sprite standing on a small glowing pedestal. */
 @Composable
-private fun PedestalSprite(value: Int, size: Dp, emotion: SpriteEmotion, motion: SpriteMotion? = null, spawnKey: Int? = null) {
+internal fun PedestalSprite(value: Int, size: Dp, emotion: SpriteEmotion, motion: SpriteMotion? = null, spawnKey: Int? = null) {
     Box(Modifier.size(size * 1.25f, size * 1.12f)) {
         Canvas(Modifier.align(Alignment.BottomCenter).size(size * 1.1f, size * 0.26f)) {
-            drawOval(Color(0x59FF8C3C), topLeft = Offset(-12f, -10f), size = Size(this.size.width + 24f, this.size.height + 20f))
+            ovalGlow(Color(0x73FF8C3C), topLeft = Offset(-20.dp.toPx(), -14.dp.toPx()), size = Size(this.size.width + 40.dp.toPx(), this.size.height + 28.dp.toPx()))
             drawOval(Brush.radialGradient(0f to Color(0xFF7C6AA8), 0.7f to Color(0xFF3B2D63), center = Offset(this.size.width / 2f, this.size.height * 0.3f), radius = this.size.width * 0.6f))
         }
         SpriteTile(value = value, modifier = Modifier.align(Alignment.TopCenter).size(size), showCard = false, showNumber = false, emotion = emotion, motion = motion, spawnKey = spawnKey)
@@ -196,6 +198,7 @@ internal fun SpriteGameOverDialog(
  */
 @Composable
 internal fun SpriteMilestoneDialog(value: Int, onDismiss: () -> Unit) {
+    if (!LocalScreenIsCurrent.current) return
     val spec = ElementalSprites.specFor(value)
     val king = value >= 2048
     var hop by remember { mutableIntStateOf(0) }
@@ -204,7 +207,7 @@ internal fun SpriteMilestoneDialog(value: Int, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(700, easing = Bounce)) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // The screen behind holds still while the dialog's own sprites keep moving.
-        com.avfusionapps.game_2048.shared.sprites.SpriteCover {
+        DialogCover {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
@@ -293,10 +296,10 @@ private fun Ribbon(text: String) {
 
 /** Pick a board: each option shows a mini sprite board of that size. */
 @Composable
-internal fun SpriteGridSizeDialog(currentSize: Int, onSizeSelected: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun SpriteGridSizeDialog(currentSize: Int, onSizeSelected: (Int) -> Unit, onDismiss: () -> Unit, replacesSave: Boolean = false) {
     SpriteDialog(onDismiss = onDismiss, testTag = "GridSizeBottomSheet_Root") {
         Title("Choose a board", 30f)
-        Body("Bigger boards give your sprites more room to grow.")
+        Body(if (replacesSave) "Starting a new board replaces your saved game." else "Bigger boards give your sprites more room to grow.")
         Spacer(Modifier.height(14.dp))
         val options = listOf(
             Triple(3, "3 × 3", "Easy · quick games"),
@@ -358,7 +361,10 @@ private class TipStep(val title: String, val body: String, val art: @Composable 
 
 /** The how-to-play cards, told with the sprites themselves. */
 @Composable
-internal fun SpriteTutorial(isTimeAttack: Boolean, onDismiss: () -> Unit) {
+internal fun SpriteTutorial(isTimeAttack: Boolean, onDismiss: () -> Unit) = CardZoom { TutorialCard(isTimeAttack, onDismiss) }
+
+@Composable
+private fun TutorialCard(isTimeAttack: Boolean, onDismiss: () -> Unit) {
     val steps = remember(isTimeAttack) {
         if (isTimeAttack) listOf(
             TipStep("Beat the clock", "You start with 60 seconds. Every swipe counts, so keep the sprites moving.") { ClockArt() },
@@ -498,7 +504,7 @@ internal fun SpriteCollectionDialog(seen: Set<Int>, onDismiss: () -> Unit) {
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xB80C0522)).border(1.dp, if (have) Gold.copy(alpha = 0.5f) else Line, RoundedCornerShape(16.dp)).padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        SpriteTile(v, Modifier.size(64.dp), locked = !have, emotion = SpriteEmotion.HAPPY, showEffects = false)
+                        SpriteTile(v, Modifier.size(58.dp), locked = !have, emotion = SpriteEmotion.HAPPY, showEffects = false)
                         Spacer(Modifier.height(4.dp))
                         Text("No." + pad2(i + 1), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(if (have) spec.name else "???", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

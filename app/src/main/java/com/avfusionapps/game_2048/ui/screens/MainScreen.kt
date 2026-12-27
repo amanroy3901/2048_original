@@ -74,6 +74,7 @@ import com.avfusionapps.game_2048.ui.NeonRoundedButton
 import com.avfusionapps.game_2048.ui.drawNeonGlow
 import com.avfusionapps.game_2048.ui.components.GameHubCard
 import com.avfusionapps.game_2048.ui.components.GameHubMode
+import com.avfusionapps.game_2048.ui.components.CardZoom
 import com.avfusionapps.game_2048.ui.components.GoogleSignInCard
 import com.avfusionapps.game_2048.ui.components.GridSizeBottomSheet
 import com.avfusionapps.game_2048.ui.theme.LocalGameTheme
@@ -144,6 +145,7 @@ fun MainScreen(navController: NavController, viewModel: GameViewModel = viewMode
                 usePlatformDefaultWidth = false
             )
         ) {
+            CardZoom {
             GoogleSignInCard(
                 firebaseAuth = firebaseAuth,
                 modifier = Modifier
@@ -155,6 +157,7 @@ fun MainScreen(navController: NavController, viewModel: GameViewModel = viewMode
                     viewModel.loadUserDataFromFirebase()
                 }
             )
+            }
         }
     }
 

@@ -1,5 +1,11 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.components.LocalTablet
+import com.avfusionapps.game_2048.ui.components.Zoomed
+import com.avfusionapps.game_2048.ui.components.PedestalSprite
+import com.avfusionapps.game_2048.ui.sprites.SpriteEmotion
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.Dp
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
@@ -185,7 +191,22 @@ fun TimeAttackScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    if (isLandscape) {
+    if (LocalTablet.current.isTablet) {
+        TimeAttackTablet(
+            gameState = gameState,
+            highScore = highScore,
+            bonuses = floatingBonuses,
+            onBonusDone = { id -> floatingBonuses = floatingBonuses.filter { it.id != id } },
+            onSwipe = { viewModel.onSwipe(it) },
+            onAnimationsComplete = { viewModel.clearAnimationInfo() },
+            onBack = { navController.popBackStack() },
+            onPauseToggle = { viewModel.togglePause() },
+            onHelp = { forceShowTutorial = true; viewModel.setPaused(true) },
+            onUndo = { viewModel.undoMove() },
+            onNewGame = { viewModel.startNewGame() },
+            onHint = { viewModel.showHint(context) }
+        )
+    } else if (isLandscape) {
         TimeAttackScreenLandscape(
             viewModel = viewModel,
             gameState = gameState,
@@ -309,6 +330,118 @@ fun TimeAttackScreen(
                 viewModel.setPaused(false)
             }
         )
+    }
+}
+
+/**
+ * Tablets. Portrait: a larger clock and buttons, with the board filling the rest. Landscape: everything in a side
+ * panel, where Frosty keeps an eye on the clock, and the board as tall as the screen.
+ */
+@Composable
+private fun TimeAttackTablet(
+    gameState: TimeAttackState,
+    highScore: Int,
+    bonuses: List<FloatingBonus>,
+    onBonusDone: (Long) -> Unit,
+    onSwipe: (Direction) -> Unit,
+    onAnimationsComplete: () -> Unit,
+    onBack: () -> Unit,
+    onPauseToggle: () -> Unit,
+    onHelp: () -> Unit,
+    onUndo: () -> Unit,
+    onNewGame: () -> Unit,
+    onHint: () -> Unit
+) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .testTag("TimeAttackScreen_Root")
+            .background(NightBrush)
+            .safeDrawingPadding()
+            .pointerInput(gameState.isGameOver) {
+                var totalX = 0f
+                var totalY = 0f
+                detectDragGestures(
+                    onDragStart = { totalX = 0f; totalY = 0f },
+                    onDragEnd = {
+                        val min = 50
+                        if (!gameState.isGameOver) when {
+                            abs(totalX) > abs(totalY) && abs(totalX) > min -> onSwipe(if (totalX > 0) Direction.RIGHT else Direction.LEFT)
+                            abs(totalY) > abs(totalX) && abs(totalY) > min -> onSwipe(if (totalY > 0) Direction.DOWN else Direction.UP)
+                        }
+                    }
+                ) { change, drag ->
+                    change.consume()
+                    totalX += drag.x
+                    totalY += drag.y
+                }
+            }
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        val mw = maxWidth
+        val mh = maxHeight
+        val landscape = mw > mh
+        val big = if (landscape || mh < 900.dp) 1f else 1.25f
+        val header: @Composable () -> Unit = {
+            Zoomed(big) {
+                SpriteTimeAttackHeader(
+                    timeRemainingMillis = gameState.timeRemainingMillis,
+                    isPaused = gameState.isPaused,
+                    onPauseToggle = onPauseToggle,
+                    onHelp = onHelp,
+                    onBack = onBack,
+                    bonuses = bonuses,
+                    onBonusDone = onBonusDone
+                )
+            }
+        }
+        val scores: @Composable () -> Unit = { Zoomed(big) { SpriteScoreRow(score = gameState.score, best = highScore) } }
+        val actions: @Composable () -> Unit = { Zoomed(big) { SpriteTimeAttackActions(onUndo, onNewGame, onHint) } }
+        val board: @Composable (Dp) -> Unit = { side ->
+            Box(Modifier.size(side)) {
+                GameBoard(
+                    grid = gameState.grid,
+                    tileAnimationInfo = gameState.tileAnimationInfo,
+                    moveCount = gameState.moveCount,
+                    onAnimationsComplete = onAnimationsComplete,
+                    isGameOver = gameState.isGameOver
+                )
+            }
+        }
+        if (landscape) {
+            val side = minOf(mh, mw * 0.64f)
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(minOf(460.dp, mw - side - 28.dp)).height(side), horizontalAlignment = Alignment.CenterHorizontally) {
+                    header()
+                    Spacer(Modifier.height(16.dp))
+                    scores()
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        PedestalSprite(
+                            16, 210.dp,
+                            when {
+                                gameState.isGameOver -> SpriteEmotion.SAD
+                                gameState.isPaused -> SpriteEmotion.SLEEPY
+                                gameState.timeRemainingMillis < 10_000L -> SpriteEmotion.WORRIED
+                                else -> SpriteEmotion.EXCITED
+                            }
+                        )
+                    }
+                    actions()
+                }
+                board(side)
+            }
+        } else {
+            val side = minOf(mw, mh - if (big > 1f) 375.dp else 300.dp)
+            Column(Modifier.align(Alignment.TopCenter).width(side).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                header()
+                Spacer(Modifier.height(8.dp))
+                scores()
+                Spacer(Modifier.weight(0.4f))
+                board(side)
+                Spacer(Modifier.weight(0.6f))
+                actions()
+            }
+        }
     }
 }
 

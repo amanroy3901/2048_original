@@ -24,6 +24,8 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+play-service-account*.json
+gha-creds-*.json
 
 # Local build outputs and captures
 /apk/

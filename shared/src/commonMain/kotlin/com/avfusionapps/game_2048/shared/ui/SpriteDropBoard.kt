@@ -63,6 +63,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import com.avfusionapps.game_2048.shared.game.DropMergeConfig
 import com.avfusionapps.game_2048.shared.game.DropMergeState
@@ -156,9 +161,11 @@ internal fun SpriteDropBoard(
         val padsGap = 8.dp
         val laneByW = (maxWidth - gap * (COLS + 1)) / COLS
         val laneByH = (maxHeight - gap * 2 - padsGap) / (ROWS * 0.86f + 0.92f)
-        val lane: Dp = min(laneByW.value, laneByH.value).dp
-        val cellH = lane * 0.86f
-        val padsH = lane * 0.92f
+        val unit: Dp = min(laneByW.value, laneByH.value).dp
+        // On tablets the height runs out first: wider lanes use the width that is left.
+        val lane: Dp = if (LocalTablet.current.isTablet) minOf(laneByW, unit * 1.3f) else unit
+        val cellH = unit * 0.86f
+        val padsH = unit * 0.92f
         val boardW = lane * COLS + gap * (COLS + 1)
         val boardH = gap + cellH * ROWS + padsGap + padsH + gap
 
@@ -315,6 +322,14 @@ internal fun SpriteDropBoard(
                     critical = fill >= ROWS,
                     aimed = c == launcherCol && !gameState.isGameOver && !targeting,
                     aimedBlocked = c == launcherCol && blocked
+                )
+                // VoiceOver: one button per lane (touches go to the board itself).
+                Box(
+                    Modifier.offset { IntOffset(laneX(c).roundToInt(), 0) }.size(lane, boardH).semantics {
+                        role = Role.Button
+                        contentDescription = "Lane ${c + 1}, " + (gameState.columns[c].lastOrNull()?.let { "$fill of $ROWS sprites, next to hit ${it.value}" } ?: "empty")
+                        onClick("Shoot ${gameState.currentValue} here") { fire(c); true }
+                    }
                 )
             }
 

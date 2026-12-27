@@ -43,7 +43,7 @@ object GameSettingsRepository {
     private val _vibration = MutableStateFlow(KeyValueStore.getBool(K_VIBRATION, true))
     val vibrationEnabledFlow: StateFlow<Boolean> = _vibration.asStateFlow()
 
-    private val _reminders = MutableStateFlow(KeyValueStore.getBool(K_REMINDERS, true))
+    private val _reminders = MutableStateFlow(KeyValueStore.getBool(K_REMINDERS, false))
     val remindersEnabledFlow: StateFlow<Boolean> = _reminders.asStateFlow()
 
     private val _tutClassic = MutableStateFlow<Boolean?>(KeyValueStore.getBool(K_TUT_CLASSIC, false))

@@ -92,7 +92,7 @@ Set B spends characters on phrase pairs and repeats "puzzle", which Apple alread
 
 | ASC field | Value |
 |---|---|
-| Support URL (required) | `https://amanroy3901.github.io/privacy/support_elemental_sprites.html` (upload `web/support_elemental_sprites.html` first) |
+| Support URL (required) | `https://amanroy3901.github.io/privacy/support_elemental_sprites.html` (page is live) |
 | Marketing URL (optional) | leave blank |
 | Copyright | `2026 Sayne Design` (or your legal name if you publish as an individual) |
 | Version | `1.0.0` (matches the build) |
@@ -100,7 +100,7 @@ Set B spends characters on phrase pairs and repeats "puzzle", which Apple alread
 
 ## 6.5 Screenshots (`screenshots/` in this folder)
 
-All are PNG with no alpha, captured from the real app on the simulator with the status bar set to 9:41.
+All are PNG with no alpha, captured from the real app on the simulator with the status bar set to 9:41. Retaken on Dec 26, 2026 with the new iPad layouts.
 
 | Slot (ASC label) | Required? | Size | Files |
 |---|---|---|---|

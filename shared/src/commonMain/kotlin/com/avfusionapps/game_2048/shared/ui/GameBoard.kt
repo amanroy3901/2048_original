@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -281,6 +282,16 @@ fun GameBoard(
         else -> 0f to 0f
     }
 
+    // Two or more merges in one swipe: rings, a link of light, a shout, and the board itself squashes.
+    val multi = remember(moveCount) { mergesOf(grid, tileAnimationInfo) }
+    val squash = remember { Animatable(1f) }
+    LaunchedEffect(moveCount) {
+        if (multi.size < 2) { squash.snapTo(1f); return@LaunchedEffect }
+        delay(SLIDE_MS.toLong())
+        squash.snapTo(0f)
+        squash.animateTo(1f, tween(380, easing = LinearEasing))
+    }
+
     // Undo: every sprite fades back in with a little twist.
     LaunchedEffect(rewindKey) {
         if (rewindKey == 0 || !sprites) return@LaunchedEffect
@@ -350,6 +361,13 @@ fun GameBoard(
                         else -> -4f + 4f * ((b - 2f / 3f) * 3f)
                     } / 7f * knockPx
                 } else 0f
+                val q = squash.value
+                if (q < 1f) {
+                    // wide and flat, then a smaller bounce back
+                    val a = 0.012f * multi.size.coerceIn(2, 4) * sin(2f * PI.toFloat() * q) * (1f - q)
+                    scaleX = 1f + a
+                    scaleY = 1f - a * 1.6f
+                }
                 translationX = bonkVector.first * k
                 translationY = bonkVector.second * k + if (bump.value < 1f) sin(PI.toFloat() * bump.value) * 5.dp.toPx() else 0f
             }
@@ -418,7 +436,13 @@ fun GameBoard(
                                 )
                                 .testTag("GameScreen_Item_GameCell_${i}_${j}")
                                 .semantics {
-                                    contentDescription = if (cellValue == 0) "Empty Tile at row $i column $j" else "Tile $cellValue at row $i column $j"
+                                    val at = "row ${i + 1}, column ${j + 1}"
+                                    contentDescription = when {
+                                        cellValue == 0 -> "Empty, $at"
+                                        cellValue < 0 -> "Shadow Rock, $at"
+                                        else -> "$cellValue, $at"
+                                    }
+                                    if (canHammer) onClick("Break it") { onCellTap?.invoke(i, j); true }
                                 },
                             isNew = tileInfo?.isNew ?: false,
                             isMerged = tileInfo?.isMerged ?: false,
@@ -450,6 +474,7 @@ fun GameBoard(
         } else if (lastGain != null) {
             ScorePopup(lastGain)
         }
+        if (multi.size >= 2 && cellSizePx > 0f) key(moveCount) { MultiMergeFx(multi, cellSizePx, stride) }
         if (notice != null) {
             if (sprites) key(notice.key) { BonkFloat() } else NoticePopup(notice)
         }
@@ -606,6 +631,76 @@ private fun BoxScope.FreezeBurst() {
                 drawParticle(SpriteParticle.SHARD, Offset(center.x + cos(ang) * dist * e, center.y + sin(ang) * dist * e), sz * (1f - 0.75f * e), rot * e, 1f - e)
             }
         }
+    }
+}
+
+/** A sprite made by a merge: where it is and its value. */
+private class Merged(val row: Int, val col: Int, val value: Int)
+
+/** This move's merges, smallest first: the order their sounds play in. */
+private fun mergesOf(grid: List<List<Int>>, info: Map<Pair<Int, Int>, TileAnimationInfo>): List<Merged> =
+    info.filterValues { it.isMerged }.keys
+        .mapNotNull { (r, c) -> grid.getOrNull(r)?.getOrNull(c)?.takeIf { it > 0 }?.let { Merged(r, c, it) } }
+        .sortedBy { it.value }
+
+internal fun mergedValues(grid: List<List<Int>>, info: Map<Pair<Int, Int>, TileAnimationInfo>): List<Int> = mergesOf(grid, info).map { it.value }
+
+/**
+ * Several merges in one swipe. Each new sprite sends out a ring and its own particles on its own note, a thread of
+ * light runs from one to the next, and the board shouts. Double is quick and light; four or more is the big one.
+ */
+@Composable
+private fun BoxScope.MultiMergeFx(merges: List<Merged>, cell: Float, stride: Float) {
+    val clock = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { clock.animateTo(1500f, tween(1500, easing = LinearEasing)) }
+    val seed = remember { Random.nextInt() }
+    val level = merges.size.coerceAtMost(4)
+    val gap = com.avfusionapps.game_2048.shared.game.SpriteSfx.MERGE_STAGGER_MS.toFloat()
+    val gold = Color(0xFFFFD25A)
+    Canvas(Modifier.matchParentSize()) {
+        val now = clock.value - SLIDE_MS
+        if (now < 0f || now >= 1300f) return@Canvas
+        fun at(m: Merged) = Offset(m.col * stride + cell / 2f, m.row * stride + cell / 2f)
+        // the thread of light
+        for (i in 1 until merges.size) {
+            val t = (now - (i - 1) * gap) / 420f
+            if (t !in 0f..1f) continue
+            val a = at(merges[i - 1])
+            val b = at(merges[i])
+            val head = (t * 3f).coerceAtMost(1f)
+            val tail = ((t - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            val p0 = a + (b - a) * tail
+            val p1 = a + (b - a) * head
+            drawLine(gold.copy(alpha = 0.35f * (1f - t)), p0, p1, cell * 0.16f, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = 0.9f * (1f - t)), p0, p1, cell * 0.05f, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        val rnd = Random(seed)
+        merges.forEachIndexed { i, m ->
+            val spec = com.avfusionapps.game_2048.shared.sprites.ElementalSprites.specFor(m.value)
+            val c = at(m)
+            val t = (now - i * gap) / (420f + 60f * level)
+            if (t in 0f..1f) {
+                val e = 1f - (1f - t) * (1f - t) * (1f - t)
+                drawCircle(spec.glow.copy(alpha = 0.9f * (1f - t)), cell * (0.45f + (0.35f + 0.12f * level) * e), c, style = Stroke(cell * 0.12f * (1f - t) + 1f))
+                if (level >= 3) drawCircle(Color.White.copy(alpha = 0.6f * (1f - t)), cell * (0.4f + 0.45f * e), c, style = Stroke(cell * 0.05f * (1f - t) + 1f))
+            }
+            repeat(2 + level * 2) {
+                val ang = rnd.nextFloat() * 2f * PI.toFloat()
+                val dist = cell * (0.7f + rnd.nextFloat() * 0.35f * level)
+                val sz = cell * (0.12f + rnd.nextFloat() * 0.1f)
+                val spin = rnd.nextFloat() * 300f
+                val u = (now - i * gap) / 800f
+                if (u in 0f..1f) {
+                    val e = 1f - (1f - u) * (1f - u)
+                    drawParticle(spec.bits, Offset(c.x + cos(ang) * dist * e, c.y + sin(ang) * dist * e + cell * 0.35f * u * u), sz * (1f - 0.6f * u), spin * e, 1f - u)
+                }
+            }
+        }
+    }
+    val shout = when (level) { 2 -> "Double!"; 3 -> "Triple squash!"; else -> "Mega squash!" }
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val mid = with(LocalDensity.current) { Offset(maxWidth.toPx() / 2f, maxHeight.toPx() * 0.5f) }
+        SpriteFloatText(shout, mid, clock, SLIDE_MS + gap * (level - 1), 1000f, 70f, if (level == 2) Color.White else gold, (18 + 5 * level).sp, display = true)
     }
 }
 

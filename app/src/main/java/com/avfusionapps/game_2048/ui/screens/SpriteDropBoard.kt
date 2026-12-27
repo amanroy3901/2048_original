@@ -1,5 +1,6 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.components.LocalTablet
 import androidx.compose.animation.core.Animatable
 import com.avfusionapps.game_2048.ui.anim.SafeCubicEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -156,9 +157,11 @@ internal fun SpriteDropBoard(
         val padsGap = 8.dp
         val laneByW = (maxWidth - gap * (COLS + 1)) / COLS
         val laneByH = (maxHeight - gap * 2 - padsGap) / (ROWS * 0.86f + 0.92f)
-        val lane: Dp = min(laneByW.value, laneByH.value).dp
-        val cellH = lane * 0.86f
-        val padsH = lane * 0.92f
+        val unit: Dp = min(laneByW.value, laneByH.value).dp
+        // On tablets the height runs out first: wider lanes use the width that is left.
+        val lane: Dp = if (LocalTablet.current.isTablet) minOf(laneByW, unit * 1.3f) else unit
+        val cellH = unit * 0.86f
+        val padsH = unit * 0.92f
         val boardW = lane * COLS + gap * (COLS + 1)
         val boardH = gap + cellH * ROWS + padsGap + padsH + gap
 

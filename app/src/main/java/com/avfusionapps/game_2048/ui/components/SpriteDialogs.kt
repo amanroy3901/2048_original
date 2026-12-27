@@ -86,7 +86,7 @@ private val Bounce = SafeCubicEasing(0.3f, 1.6f, 0.5f, 1f)
 internal fun SpriteDialog(onDismiss: () -> Unit, dismissable: Boolean = true, testTag: String = "", content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = { if (dismissable) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // The screen behind holds still while the dialog's own sprites keep moving.
-        com.avfusionapps.game_2048.ui.sprites.SpriteCover {
+        DialogCover {
         Column(
             Modifier
                 .padding(22.dp)
@@ -126,7 +126,7 @@ private fun ScoreLine(label: String, value: Int) {
 
 /** A sprite standing on a small glowing pedestal. */
 @Composable
-private fun PedestalSprite(value: Int, size: Dp, emotion: SpriteEmotion, motion: SpriteMotion? = null, spawnKey: Int? = null) {
+internal fun PedestalSprite(value: Int, size: Dp, emotion: SpriteEmotion, motion: SpriteMotion? = null, spawnKey: Int? = null) {
     Box(Modifier.size(size * 1.25f, size * 1.12f)) {
         Canvas(Modifier.align(Alignment.BottomCenter).size(size * 1.1f, size * 0.26f)) {
             drawOval(Color(0x59FF8C3C), topLeft = Offset(-12f, -10f), size = Size(this.size.width + 24f, this.size.height + 20f))
@@ -209,7 +209,7 @@ internal fun SpriteMilestoneDialog(value: Int, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(700, easing = Bounce)) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // The screen behind holds still while the dialog's own sprites keep moving.
-        com.avfusionapps.game_2048.ui.sprites.SpriteCover {
+        DialogCover {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
@@ -363,7 +363,10 @@ private class TipStep(val title: String, val body: String, val art: @Composable 
 
 /** The how-to-play cards, told with the sprites themselves. */
 @Composable
-internal fun SpriteTutorial(isTimeAttack: Boolean, onDismiss: () -> Unit) {
+internal fun SpriteTutorial(isTimeAttack: Boolean, onDismiss: () -> Unit) = CardZoom { TutorialCard(isTimeAttack, onDismiss) }
+
+@Composable
+private fun TutorialCard(isTimeAttack: Boolean, onDismiss: () -> Unit) {
     val steps = remember(isTimeAttack) {
         if (isTimeAttack) listOf(
             TipStep("Beat the clock", "You start with 60 seconds. Every swipe counts, so keep the sprites moving.") { ClockArt() },

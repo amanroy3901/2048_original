@@ -1,3 +1,4 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import java.util.Properties
 
 plugins {
@@ -7,6 +8,7 @@ plugins {
     alias(libs.plugins.ksp)
     id("com.google.gms.google-services")
     alias(libs.plugins.google.firebase.crashlytics)
+    alias(libs.plugins.play.publisher)
 }
 
 android {
@@ -17,8 +19,8 @@ android {
         applicationId = "com.avfusionapps.game_2048"
         minSdk = 27
         targetSdk = 36
-        versionCode = 11
-        versionName = "4.0.1"
+        versionCode = 12
+        versionName = "4.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The app is English-only: drop the translations bundled by libraries.
@@ -26,12 +28,21 @@ android {
     }
 
     // Release signing: put your upload key's details in keystore.properties (see keystore.properties.example,
-    // kept out of git). Without that file the release build is left unsigned.
+    // kept out of git). The release workflow passes the same details as ANDROID_* environment variables instead.
+    // Without either, the release build is left unsigned.
     val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f ->
         Properties().apply { f.inputStream().use { load(it) } }
     }
+    val ciKeystore = System.getenv("ANDROID_KEYSTORE_FILE")?.let(::File)?.takeIf { it.exists() }
     signingConfigs {
-        if (keystoreProps != null) {
+        if (ciKeystore != null) {
+            create("release") {
+                storeFile = ciKeystore
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        } else if (keystoreProps != null) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
                 storePassword = keystoreProps.getProperty("storePassword")
@@ -43,7 +54,7 @@ android {
 
     buildTypes {
         release {
-            if (keystoreProps != null) signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             // R8: shrink, optimise and obfuscate code, and drop unused resources (rules in proguard-rules.pro).
             isMinifyEnabled = true
             isShrinkResources = true
@@ -62,6 +73,21 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+// Google Play upload, used only by .github/workflows/release.yml. Production starts as a 20% staged rollout.
+play {
+    // No key file: the workflow signs in to Google first and the plugin picks that sign-in up.
+    if (System.getenv("PLAY_KEYLESS") == "true") useApplicationDefaultCredentials.set(true)
+    val playTrack = System.getenv("PLAY_TRACK") ?: "production"
+    track.set(playTrack)
+    defaultToAppBundles.set(true)
+    if (playTrack == "production") {
+        releaseStatus.set(ReleaseStatus.IN_PROGRESS)
+        userFraction.set(0.2)
+    } else {
+        releaseStatus.set(ReleaseStatus.COMPLETED)
     }
 }
 

@@ -7,7 +7,7 @@
 | Version (`MARKETING_VERSION`) | `1.0.0` | What players see. Raise it for each App Store release (1.0.1, 1.1.0). |
 | Build (`CURRENT_PROJECT_VERSION`) | `1` | Must **increase with every upload** for the same version (1, 2, 3, …), including uploads rejected by processing. |
 
-The iOS version is separate from Android (Android is 4.0.0 / versionCode 10). iOS starts at 1.0.0 because it's a new App Store listing.
+The iOS version is separate from Android (Android is 4.0.1 / versionCode 11). iOS starts at 1.0.0 because it's a new App Store listing.
 
 ## 7.2 Requirements that apply right now
 
@@ -35,11 +35,11 @@ Source: [Upcoming requirements](https://developer.apple.com/news/upcoming-requir
 4. The Organizer opens. Select the archive → **Distribute App** → **App Store Connect** → **Upload** → keep the defaults (upload symbols on, manage version and build number off) → **Upload**.
 5. About 10 to 30 minutes later the build appears in ASC → TestFlight, and Apple emails you if processing finds a problem.
 
-**Tested on Nov 5, 2026:** an unsigned `xcodebuild archive` (Release, `generic/platform=iOS`) succeeded, and the 31 MB app included `PrivacyInfo.xcprivacy`, `GoogleService-Info.plist` and a dSYM. Signing and the upload itself need your team, so they weren't tested.
+**Tested on Dec 26, 2026:** an unsigned `xcodebuild archive` (Release, `generic/platform=iOS`) succeeded, and the 33 MB app included `PrivacyInfo.xcprivacy`, `GoogleService-Info.plist` and a dSYM. Signing and the upload itself need your team, so they weren't tested.
 
 The Crashlytics dSYM step ran without errors but printed nothing. Check that it uploads: after the first TestFlight build, open Firebase → Crashlytics → dSYMs, which should list version 1.0.0 (1).
 
-**Folder note:** this project lives under `Documents`, which macOS syncs to iCloud. A build output folder *inside* the project failed to sign ("resource fork, Finder information, or similar detritus not allowed"). Xcode's default DerivedData folder (`~/Library/Developer/Xcode/DerivedData`) works. Don't change Xcode's build location to a folder inside the project.
+**Folder note:** the project now lives in `~/Developer/Games/2048 neon rush/2048_original`, outside iCloud. Keep it there: in `Documents`, iCloud made duplicate files such as `FirebaseTelemetry 2.swift`, which broke the build, and a build output folder inside the project failed to sign ("resource fork, Finder information, or similar detritus not allowed"). Xcode's default DerivedData folder (`~/Library/Developer/Xcode/DerivedData`) works. Don't change Xcode's build location to a folder inside the project.
 
 ## 7.5 TestFlight before submitting
 
@@ -48,8 +48,11 @@ ASC → TestFlight → **Internal Testing** → add yourself → install the Tes
 On a real device, check:
 - **First launch:** the menu appears and sound plays.
 - **Classic:** play one game, go back to the menu, and the consent card appears. Tap Not now: the card never comes back.
-- **Profile switches:** both work, and they're still set after you force-quit and reopen the app.
-- **Time Attack:** play to time-up; the best score is kept.
+- **Launch:** the sprite picture goes straight to the menu, with no white flash.
+- **Profile switches:** all five work, and they're still set after you force-quit and reopen the app. Sound off silences everything at once.
+- **Play reminders:** switch it on and allow notifications. One arrives at 7 PM the next day if you don't open the game.
+- **Music:** start a song, then play. The song keeps going under the game's sounds.
+- **Time Attack:** play to time-up; the best score is kept. Lock the phone mid-game: the clock waits.
 - **Shooter:** play a chain.
 - **iPad (if you have one):** portrait and landscape.
 - **Firebase:** within 24 hours, Crashlytics shows the app, and Analytics → DebugView or Realtime shows events (only on the device where you tapped Allow).

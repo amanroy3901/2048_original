@@ -1,5 +1,7 @@
 package com.avfusionapps.game_2048.ui.screens
 
+import com.avfusionapps.game_2048.ui.components.LocalTablet
+import com.avfusionapps.game_2048.ui.components.Zoomed
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -252,7 +254,7 @@ fun DropMergeScreen(
                 // On big/tablet portrait screens, cap the content width and center it so the
                 // board stays prominent and the HUD doesn't stretch sparse across the width.
                 val isTablet = minOf(screenW.value, screenH.value) >= 600f
-                val contentW = if (isTablet) 600.dp else screenW
+                val contentW = if (isTablet) minOf(screenW, 860.dp) else screenW
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter
@@ -357,7 +359,9 @@ private fun DropMergePortrait(
     viewModel: DropMergeViewModel
 ) {
     val hPad = screenW * 0.035f
-    val hudH = screenH * 0.092f
+    val tablet = LocalTablet.current.isTablet
+    // Tablets: the header's text grows with it, and the height saved goes to the board.
+    val hudH = if (tablet) 92.dp else screenH * 0.092f
     val barH = (screenH * 0.105f).coerceIn(72.dp, 96.dp)
     val vGap = screenH * 0.009f
 
@@ -370,16 +374,18 @@ private fun DropMergePortrait(
         Spacer(Modifier.height(vGap))
 
         // ── Gamified HUD: pause + score / combo / next-goal ──
+        Zoomed(if (tablet) 1.3f else 1f) {
         SpriteShooterHud(
             score = gameState.score,
             best = maxOf(bestScore, gameState.score),
             combo = gameState.comboCount,
             goalTarget = gameState.unlockTarget,
             goalNear = (gameState.columns.maxOfOrNull { c -> c.maxOfOrNull { it.value } ?: 0 } ?: 0) * 2 >= gameState.unlockTarget,
-            height = hudH,
+            height = if (tablet) hudH / 1.3f else hudH,
             onPause = { viewModel.togglePause() },
             goalModifier = Modifier.tutorialAnchor(TutorialAnchor.GOAL)
         )
+        }
 
         Spacer(Modifier.height(vGap))
 

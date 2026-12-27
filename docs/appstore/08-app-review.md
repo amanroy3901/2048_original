@@ -23,7 +23,7 @@ HOW TO REACH EVERY FEATURE (from the home screen):
 - Shooter: tap PLAY on "Shooter". Tap a lane to launch the next sprite upward; matching sprites merge.
 - Daily challenge: the "Daily" card on the home screen (it appears from the first launch of each day).
 - Medals: the "Medals" button at the bottom of the home screen.
-- Profile and settings: the gear icon at the top right. Sound, vibration and the two privacy switches are here.
+- Profile and settings: the gear icon at the top right. Player name, sound, vibration, optional play reminders, the two privacy switches, the privacy policy and support links are here.
 
 PRIVACY AND CONSENT:
 - Crash reports (Firebase Crashlytics) are on by default and can be turned off in Profile > Privacy > "Share crash reports".
@@ -31,7 +31,7 @@ PRIVACY AND CONSENT:
 - To see the card: play any one game (start Classic, swipe once, return to the home screen).
 - No tracking: the app does not use the advertising identifier (AdSupport is not linked), so it does not show the App Tracking Transparency prompt.
 
-PERMISSIONS: The app requests no system permissions (no camera, location, contacts, photos, notifications or tracking).
+PERMISSIONS: The only system permission is Notifications, and only if the player turns on Profile > Preferences > "Play reminders" (off by default). These are local notifications scheduled on the device; there is no push server. The app never asks for camera, location, contacts, photos or tracking.
 
 The app works fully offline.
 ```

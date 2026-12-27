@@ -1,6 +1,9 @@
 package com.avfusionapps.game_2048
 
 // Removed deprecated Google Sign-In imports - now using Credential Manager
+import com.avfusionapps.game_2048.ui.components.CardZoom
+import com.avfusionapps.game_2048.ui.components.TabletFrame
+import com.avfusionapps.game_2048.ui.components.TabletScreen
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -218,6 +221,7 @@ class MainActivity : ComponentActivity() {
                         .semantics { testTagsAsResourceId = true },
                     snackbarHost = { SnackbarHost(snackbarHostState) }
                 ) {
+                    TabletFrame {
                     NavHost(
                         navController = navController,
                         startDestination = "main", // Default to main, effect will redirect if needed
@@ -232,16 +236,19 @@ class MainActivity : ComponentActivity() {
                         composable("profile") { backStackEntry ->
                             val parentEntry = remember(backStackEntry) { navController.getBackStackEntry("root") }
                             val vm: GameViewModel = viewModel(parentEntry)
-                            ProfileScreen(navController = navController, gameViewModel = vm)
+                            // The landscape page sizes itself from the screen height, so only portrait is enlarged.
+                            val landscape = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+                            if (landscape) ProfileScreen(navController = navController, gameViewModel = vm)
+                            else TabletScreen(1.1f) { ProfileScreen(navController = navController, gameViewModel = vm) }
                         }
                         composable("timeAttack") {
-                            TimeAttackScreen(navController = navController)
+                            TabletScreen { TimeAttackScreen(navController = navController) }
                         }
                         composable("achievements") {
-                            com.avfusionapps.game_2048.ui.screens.AchievementsScreen(navController = navController)
+                            TabletScreen(1.2f) { com.avfusionapps.game_2048.ui.screens.AchievementsScreen(navController = navController) }
                         }
                         composable("dropMerge") {
-                            DropMergeScreen(navController = navController)
+                            TabletScreen { DropMergeScreen(navController = navController) }
                         }
                         composable(
                             route = "game?resume={resume}",
@@ -260,7 +267,7 @@ class MainActivity : ComponentActivity() {
                         ) { backStackEntry ->
                             val parentEntry = remember(backStackEntry) { navController.getBackStackEntry("root") }
                             val vm: GameViewModel = viewModel(parentEntry)
-                            GameScreen(navController = navController, viewModel = vm)
+                            TabletScreen { GameScreen(navController = navController, viewModel = vm) }
                         }
                     }
                     // Elemental Sprites: a playful hello on cold start, then a one-time welcome, and banners
@@ -270,13 +277,14 @@ class MainActivity : ComponentActivity() {
                     val bestEver by settingsRepository.highScoreFlow.collectAsState(initial = 0)
                     com.avfusionapps.game_2048.ui.screens.StartupFlow.introShowing.value = showIntro
                     com.avfusionapps.game_2048.ui.screens.StartupFlow.welcomeShowing.value = seenWelcome != true
-                    com.avfusionapps.game_2048.ui.screens.ProgressCelebrations()
+                    CardZoom { com.avfusionapps.game_2048.ui.screens.ProgressCelebrations() }
                     if (!showIntro && seenWelcome == false) {
                         com.avfusionapps.game_2048.ui.screens.ElementalWelcome(updating = bestEver > 0) {
                             com.avfusionapps.game_2048.data.progress.Progress.markWelcomeSeen()
                         }
                     }
                     if (showIntro) com.avfusionapps.game_2048.ui.screens.SpriteSplashIntro { showIntro = false }
+                    }
                 }
             }
             }
