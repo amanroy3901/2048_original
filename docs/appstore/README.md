@@ -15,8 +15,8 @@ Everything needed to go from the Xcode project to **Submitted for Review**. It f
 | `screenshots/iphone-6.3/` | 5 screenshots, 1206 × 2622 (required iPhone size) |
 | `screenshots/ipad-13/` | 3 screenshots, 2064 × 2752 (required, since the app runs on iPad) |
 | `app-icon-1024.png` | 1024 × 1024 store icon, no alpha (same file as in the build) |
-| `web/privacy_elemental_sprites_ios.html` | Privacy policy, ready to upload to your GitHub Pages site |
-| `web/support_elemental_sprites.html` | Support page (the Support URL is required) |
+| `web/privacy_elemental_sprites_ios.html` | Privacy policy, live since Dec 27, 2026 (source copy) |
+| `web/support_elemental_sprites.html` | Support page, live since Dec 27, 2026 (source copy) |
 
 ## The app in one line
 
@@ -47,7 +47,7 @@ Who: **You** = you type or click it in App Store Connect or Xcode. **Done** = al
 | 9 | App Information | Content rights | No third-party content | You | ✅ decided (check sound licenses) |
 | 10 | App Information | Age rating | All "None"/"No" → **4+** | You | ✅ answers ready |
 | 11 | App Information | Made for Kids | No | You | ✅ |
-| 12 | App Privacy | Privacy Policy URL | `https://amanroy3901.github.io/privacy/privacy_elemental_sprites_ios.html` | You (upload `web/` file first) | ⬜ upload |
+| 12 | App Privacy | Privacy Policy URL | `https://amanroy3901.github.io/privacy/privacy_elemental_sprites_ios.html` | You (paste) | ✅ page live |
 | 13 | App Privacy | Data types | Crash, Performance, Other Diagnostic, Product Interaction, Device ID, Coarse Location; all not linked, not tracking | You (enter) → **Publish** | ✅ answers ready |
 | 14 | App Privacy | ATT | Not needed | — | ✅ |
 | 15 | Build | Privacy manifest | `PrivacyInfo.xcprivacy` | Done | ✅ |
@@ -61,7 +61,7 @@ Who: **You** = you type or click it in App Store Connect or Xcode. **Done** = al
 | 23 | Version | Promotional text | 06 §6.1 | You (paste) | ✅ text ready |
 | 24 | Version | Description | 06 §6.2 Variant A | You (paste) | ✅ text ready |
 | 25 | Version | Keywords | 06 §6.3 Set A | You (paste) | ✅ text ready |
-| 26 | Version | Support URL | `https://amanroy3901.github.io/privacy/support_elemental_sprites.html` | You (upload `web/` file first) | ⬜ upload |
+| 26 | Version | Support URL | `https://amanroy3901.github.io/privacy/support_elemental_sprites.html` | You (paste) | ✅ page live |
 | 27 | Version | Marketing URL | blank | — | ✅ |
 | 28 | Version | Copyright | `2026 Sayne Design` | You (paste) | ✅ text ready |
 | 29 | Version | iPhone 6.3" screenshots | `screenshots/iphone-6.3/` 1 → 5 | You (drag in order) | ✅ files ready |
@@ -94,7 +94,6 @@ They live next to their field in each file:
 
 ## Not done here (needs you)
 
-- Upload the two `web/` pages to the `amanroy3901.github.io` repository and open both links once. Publishing is a public change, so I left it for you.
 - Everything in App Store Connect and Xcode signing, which needs your Apple ID.
 - Real-iPhone testing through TestFlight. Sound, vibration and VoiceOver can only be judged on a real device.
 

@@ -54,8 +54,8 @@ Then: **Add for Review** → **Submit to App Review** (it goes in as a draft sub
 | 5 | 2.1 Performance | A crash on review devices (iPad) | Test the iPad layout in TestFlight. Crashlytics is installed. |
 | 6 | 4.0 Design / iPad | An iPhone-only layout stretched on iPad | Portrait iPad layouts are checked (see the iPad screenshots). Landscape on iPad is allowed in Info.plist but **not tested yet**: check it in TestFlight, or limit iPad to portrait. |
 | 7 | 2.3.10 | Mentioning Android or "Google Play" in metadata | The texts in section 6 don't. Keep it that way. |
-| 8 | 5.1.1(i) | Privacy policy URL broken or not about this app | Upload `web/privacy_elemental_sprites_ios.html` before submitting and open the link once. |
+| 8 | 5.1.1(i) | Privacy policy URL broken or not about this app | The page is live. Open the link once before submitting. |
 | 9 | 3.1.1 | Something that looks like buying coins | There's no store screen and coins can't be bought. The review notes say so. |
-| 10 | 2.1 | Incomplete info, such as a missing support URL or contact | Upload `web/support_elemental_sprites.html` and fill in section 8. |
+| 10 | 2.1 | Incomplete info, such as a missing support URL or contact | The support page is live. Fill in section 8. |
 
 Sources: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [App Review](https://developer.apple.com/distribute/app-review/)
