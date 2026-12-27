@@ -78,7 +78,8 @@ android {
 
 // Google Play upload, used only by .github/workflows/release.yml. Production starts as a 20% staged rollout.
 play {
-    System.getenv("PLAY_SERVICE_ACCOUNT_FILE")?.let(::File)?.takeIf { it.exists() }?.let { serviceAccountCredentials.set(it) }
+    // No key file: the workflow signs in to Google first and the plugin picks that sign-in up.
+    if (System.getenv("PLAY_KEYLESS") == "true") useApplicationDefaultCredentials.set(true)
     val playTrack = System.getenv("PLAY_TRACK") ?: "production"
     track.set(playTrack)
     defaultToAppBundles.set(true)

@@ -2,14 +2,14 @@ name: Release Android
 
 # Ships an Android release when a release/android-* or hotfix/* PR is merged into master.
 #
-# Flow: check the version set on the release branch -> unit tests -> signed AAB + APK -> tag android-vX.Y.Z
-# and GitHub Release -> upload to Google Play as a 20% staged rollout (skipped until PLAY_SERVICE_ACCOUNT_JSON is set).
+# Flow: check the version set on the release branch -> unit tests -> signed AAB + APK -> sign in to Google ->
+# tag android-vX.Y.Z and GitHub Release -> upload to Google Play as a 20% staged rollout.
 #
 # The version is NOT bumped here: every release branch sets its own versionCode and versionName.
 #
 # Repo secrets (see docs/release-and-signing.md):
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-#   PLAY_SERVICE_ACCOUNT_JSON   (optional: enables the Play upload)
+# Google Play needs no secret: GitHub signs in to Google through Workload Identity Federation.
 
 on:
   pull_request:
@@ -37,6 +37,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write   # lets this job prove to Google which repo and workflow it is
     # A merged release PR from this repo (never a fork), or a manual run on master.
     if: >
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
@@ -107,6 +108,18 @@ jobs:
           keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -qF "$UPLOAD_CERT_SHA256" ||
             { echo "::error::The bundle isn't signed with the 2048 upload key."; exit 1; }
 
+      # Keyless: Google trusts only this workflow file, in this repo, on master. Asking for a token here means a broken
+      # setup stops the release before anything is tagged.
+      - name: Sign in to Google
+        id: google_auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/504164527349/locations/global/workloadIdentityPools/github/providers/game-2048
+          service_account: play-publisher@sayne-design.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
       - name: Tag and create the GitHub Release
         id: github_release
         env:
@@ -125,31 +138,18 @@ jobs:
           gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "Android $NAME ($CODE)" \
             --notes-file app/src/main/play/release-notes/en-US/default.txt "$AAB" "$APK"
 
-      - name: Write Play credentials (if configured)
-        id: play_creds
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-service-account.json"
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON is not set, so the Play upload is skipped."
-          fi
-
       # --artifact-dir uploads the bundle signed above. Without it the plugin would rebuild it here, unsigned.
       - name: Publish to Google Play
         id: play_publish
-        if: steps.play_creds.outputs.enabled == 'true'
         env:
-          PLAY_SERVICE_ACCOUNT_FILE: ${{ runner.temp }}/play-service-account.json
+          PLAY_KEYLESS: 'true'
           PLAY_TRACK: ${{ inputs.track || 'production' }}
         run: ./gradlew --no-daemon :app:publishReleaseBundle --artifact-dir app/build/outputs/bundle/release
 
-      - name: Clean up credentials
+      # The Google sign-in cleans up after itself.
+      - name: Clean up the keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/upload.keystore" "$RUNNER_TEMP/play-service-account.json"
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
 
       - name: Report the result
         if: always()
@@ -161,16 +161,16 @@ jobs:
           TRACK: ${{ inputs.track || 'production' }}
           BUILD: ${{ steps.build.outcome }}
           GITHUB_RELEASE: ${{ steps.github_release.outcome }}
-          PLAY_ENABLED: ${{ steps.play_creds.outputs.enabled }}
+          GOOGLE: ${{ steps.google_auth.outcome }}
           PLAY: ${{ steps.play_publish.outcome }}
           STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          case "$PLAY_ENABLED/$PLAY" in
-            true/success) if [ "$TRACK" = production ]; then P="✅ uploaded to production at 20%; raise it to 100% in Play Console"; else P="✅ uploaded to the $TRACK track"; fi ;;
-            true/failure) P="❌ upload failed, see the run log" ;;
-            false/*)      P="⏭️ skipped: PLAY_SERVICE_ACCOUNT_JSON is not set. Upload the AAB from the GitHub Release by hand" ;;
-            *)            P="not reached" ;;
+          case "$GOOGLE/$PLAY" in
+            success/success) if [ "$TRACK" = production ]; then P="✅ uploaded to production at 20%; raise it to 100% in Play Console"; else P="✅ uploaded to the $TRACK track"; fi ;;
+            success/failure) P="❌ upload failed, see the run log" ;;
+            failure/*)       P="❌ Google sign-in failed, so nothing was tagged or uploaded" ;;
+            *)               P="not reached" ;;
           esac
           {
             echo "## Android release ${TAG:-(version check failed)}${CODE:+ ($CODE)}: $STATUS"
