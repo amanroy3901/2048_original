@@ -1,0 +1,186 @@
+name: Release Android
+
+# Ships an Android release when a release/android-* or hotfix/* PR is merged into master.
+#
+# Flow: check the version set on the release branch -> unit tests -> signed AAB + APK -> tag android-vX.Y.Z
+# and GitHub Release -> upload to Google Play as a 20% staged rollout (skipped until PLAY_SERVICE_ACCOUNT_JSON is set).
+#
+# The version is NOT bumped here: every release branch sets its own versionCode and versionName.
+#
+# Repo secrets (see docs/release-and-signing.md):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   PLAY_SERVICE_ACCOUNT_JSON   (optional: enables the Play upload)
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Google Play track
+        type: choice
+        options: [production, internal]
+        default: production
+
+permissions: {}
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, tag & publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+    # A merged release PR from this repo (never a fork), or a manual run on master.
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       (startsWith(github.event.pull_request.head.ref, 'release/android-') ||
+        startsWith(github.event.pull_request.head.ref, 'hotfix/')))
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Check version
+        id: version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/check_release_version.sh "$BASE_SHA"
+
+      - name: Check release notes
+        run: |
+          NOTES=app/src/main/play/release-notes/en-US/default.txt
+          [ -s "$NOTES" ] || { echo "::error::$NOTES is empty."; exit 1; }
+          LEN=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$NOTES")
+          [ "$LEN" -le 500 ] || { echo "::error::Release notes are $LEN characters; Play allows 500."; exit 1; }
+          cat "$NOTES"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for s in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!s}" ] || { echo "::error::Secret $s is missing, so the release can't be signed."; exit 1; }
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+
+      - name: Build signed AAB + APK
+        id: build
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/upload.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:bundleRelease :app:assembleRelease
+
+      # Play only accepts this app's upload key, so catch a wrong keystore before anything is tagged.
+      - name: Check the signature
+        env:
+          UPLOAD_CERT_SHA256: 23:A7:48:53:7A:D4:4C:E8:47:2A:97:E3:6E:ED:77:1F:78:E7:DC:1C:3C:24:C0:EC:B2:75:ED:0E:73:CF:2D:3C
+        run: |
+          keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -qF "$UPLOAD_CERT_SHA256" ||
+            { echo "::error::The bundle isn't signed with the 2048 upload key."; exit 1; }
+
+      - name: Tag and create the GitHub Release
+        id: github_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.version_name }}
+          CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already exists (re-run)."; exit 0
+          fi
+          AAB="$RUNNER_TEMP/2048-elemental-sprites-$NAME.aab"
+          APK="$RUNNER_TEMP/2048-elemental-sprites-$NAME.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$AAB"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "Android $NAME ($CODE)" \
+            --notes-file app/src/main/play/release-notes/en-US/default.txt "$AAB" "$APK"
+
+      - name: Write Play credentials (if configured)
+        id: play_creds
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-service-account.json"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON is not set, so the Play upload is skipped."
+          fi
+
+      # --artifact-dir uploads the bundle signed above. Without it the plugin would rebuild it here, unsigned.
+      - name: Publish to Google Play
+        id: play_publish
+        if: steps.play_creds.outputs.enabled == 'true'
+        env:
+          PLAY_SERVICE_ACCOUNT_FILE: ${{ runner.temp }}/play-service-account.json
+          PLAY_TRACK: ${{ inputs.track || 'production' }}
+        run: ./gradlew --no-daemon :app:publishReleaseBundle --artifact-dir app/build/outputs/bundle/release
+
+      - name: Clean up credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore" "$RUNNER_TEMP/play-service-account.json"
+
+      - name: Report the result
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          TAG: ${{ steps.version.outputs.tag }}
+          CODE: ${{ steps.version.outputs.version_code }}
+          TRACK: ${{ inputs.track || 'production' }}
+          BUILD: ${{ steps.build.outcome }}
+          GITHUB_RELEASE: ${{ steps.github_release.outcome }}
+          PLAY_ENABLED: ${{ steps.play_creds.outputs.enabled }}
+          PLAY: ${{ steps.play_publish.outcome }}
+          STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$PLAY_ENABLED/$PLAY" in
+            true/success) if [ "$TRACK" = production ]; then P="✅ uploaded to production at 20%; raise it to 100% in Play Console"; else P="✅ uploaded to the $TRACK track"; fi ;;
+            true/failure) P="❌ upload failed, see the run log" ;;
+            false/*)      P="⏭️ skipped: PLAY_SERVICE_ACCOUNT_JSON is not set. Upload the AAB from the GitHub Release by hand" ;;
+            *)            P="not reached" ;;
+          esac
+          {
+            echo "## Android release ${TAG:-(version check failed)}${CODE:+ ($CODE)}: $STATUS"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Signed AAB + APK | ${BUILD:-not reached} |"
+            echo "| Tag and GitHub Release | ${GITHUB_RELEASE:-not reached} |"
+            echo "| Google Play | $P |"
+            echo
+            echo "[Run log]($RUN_URL)"
+          } | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/report.md"
+          if [ -n "$PR" ]; then gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/report.md"; fi
